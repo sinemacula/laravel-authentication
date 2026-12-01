@@ -423,18 +423,18 @@ where they describe them.
   the sessions of a connection or of a tenant's connections, and the tenant index has no reader.
 - The freshness requirement (proof kinds, maximum age, multifactor, phishing resistance) is what the stored proofs can
   show. A tenant's further factor is a `Requirements\Requirement` instead (additional verification, multifactor, a
-  minimum assurance level, phishing resistance, each with an optional maximum age), and whether a session meets it is
-  the accepted evidence's (`Contracts\ExternalEvidencePolicy`) or its proofs' (`Contracts\RequirementCheck`) answer,
-  each meeting nothing by default; the identity-level factor policy answers a `Requirement` too, judged the same way
-  (`RequirementJudge`). `freshProof()` and `freshUntil()` use neither, and so no provider's evidence: a proof carrying
-  accepted evidence never meets a multifactor freshness requirement; `metUntil()` judges a `Requirement` through
-  `RequirementJudge`, evidence included. The factor-change gate (`SessionService::factorChange()`) asks `metUntil()` for
-  `factor_change`, or `first_additional_factor` for an identity's first additional factor, with the factor package's
-  `Requirement`, excluding the factor a replacement or removal names, before the change, under the session's lock and on
-  its proofs as committed; once it is made, a removal or replacement judges the current session again with
-  `factorRemoved()` and an addition with `factorChanged()`, which writes the session's issuance guard, then reads the
-  proofs current, whatever the caller's transaction read first, and voids none. A package that needs more rebinds
-  `FreshnessPolicy`.
+  minimum assurance level, phishing resistance, an unrestricted authentication, each with an optional maximum age), and
+  whether a session meets it is the accepted evidence's (`Contracts\ExternalEvidencePolicy`) or its proofs'
+  (`Contracts\RequirementCheck`) answer, each meeting nothing by default; the identity-level factor policy answers a
+  `Requirement` too, judged the same way (`RequirementJudge`). `freshProof()` and `freshUntil()` use neither, and so no
+  provider's evidence: a proof carrying accepted evidence never meets a multifactor freshness requirement; `metUntil()`
+  judges a `Requirement` through `RequirementJudge`, evidence included. The factor-change gate
+  (`SessionService::factorChange()`) asks `metUntil()` for `factor_change`, or `first_additional_factor` for an
+  identity's first additional factor, with the factor package's `Requirement`, excluding the factor a replacement or
+  removal names, before the change, under the session's lock and on its proofs as committed; once it is made, a removal
+  or replacement judges the current session again with `factorRemoved()` and an addition with `factorChanged()`, which
+  writes the session's issuance guard, then reads the proofs current, whatever the caller's transaction read first, and
+  voids none. A package that needs more rebinds `FreshnessPolicy`.
 - A pending session records its first factor and provenance as any session does, when it is written; the further
   factor `satisfy()` accepts is stored with them (the requirement check reads it when the policy is asked again), and
   none counts for a token until the session activates.

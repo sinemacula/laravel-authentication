@@ -32,7 +32,7 @@ final class RequirementTest extends TestCase
     public function testTheKindsCarryTheSharedValues(): void
     {
         self::assertSame(
-            ['additional_verification', 'multifactor', 'minimum_level', 'phishing_resistance'],
+            ['additional_verification', 'multifactor', 'minimum_level', 'phishing_resistance', 'unrestricted'],
             array_map(static fn (RequirementKind $kind): string => $kind->value, RequirementKind::cases()),
         );
     }
@@ -48,11 +48,21 @@ final class RequirementTest extends TestCase
         self::assertTrue((new Requirement)->isEmpty());
         self::assertSame([], (new Requirement)->kinds());
 
-        $requirement = new Requirement(new RequirementPart, phishingResistance: new RequirementPart(300), minimumLevel: new LevelRequirement(AssuranceLevel::AAL2));
+        $requirement = new Requirement(
+            new RequirementPart,
+            unrestricted: new RequirementPart,
+            phishingResistance: new RequirementPart(300),
+            minimumLevel: new LevelRequirement(AssuranceLevel::AAL2),
+        );
 
         self::assertFalse($requirement->isEmpty());
-        self::assertSame([RequirementKind::ADDITIONAL_VERIFICATION, RequirementKind::MINIMUM_LEVEL, RequirementKind::PHISHING_RESISTANCE], $requirement->kinds());
+        self::assertSame(
+            [RequirementKind::ADDITIONAL_VERIFICATION, RequirementKind::MINIMUM_LEVEL, RequirementKind::PHISHING_RESISTANCE, RequirementKind::UNRESTRICTED],
+            $requirement->kinds(),
+        );
         self::assertSame([RequirementKind::MULTIFACTOR], (new Requirement(multifactor: new RequirementPart))->kinds());
+        self::assertFalse((new Requirement(unrestricted: new RequirementPart))->isEmpty());
+        self::assertSame([RequirementKind::UNRESTRICTED], (new Requirement(unrestricted: new RequirementPart))->kinds());
     }
 
     /**
@@ -65,18 +75,19 @@ final class RequirementTest extends TestCase
     {
         $only  = new RequirementPart(120);
         $level = new LevelRequirement(AssuranceLevel::AAL2, 120);
-        $alone = Requirement::strictest(new Requirement($only, minimumLevel: $level), new Requirement(multifactor: $only));
+        $alone = Requirement::strictest(new Requirement($only, minimumLevel: $level), new Requirement(multifactor: $only, unrestricted: $only));
 
         self::assertSame($only, $alone->additionalVerification);
         self::assertSame($only, $alone->multifactor);
         self::assertSame($level, $alone->minimumLevel);
         self::assertNull($alone->phishingResistance);
+        self::assertSame($only, $alone->unrestricted);
         self::assertTrue(Requirement::strictest()->isEmpty());
 
         $strictest = Requirement::strictest(
             new Requirement(new RequirementPart(600), minimumLevel: new LevelRequirement(AssuranceLevel::AAL3)),
-            new Requirement(new RequirementPart(300), new RequirementPart, new LevelRequirement(AssuranceLevel::AAL2, 900)),
-            new Requirement(new RequirementPart, phishingResistance: new RequirementPart(60)),
+            new Requirement(new RequirementPart(300), new RequirementPart, new LevelRequirement(AssuranceLevel::AAL2, 900), unrestricted: new RequirementPart(240)),
+            new Requirement(new RequirementPart, phishingResistance: new RequirementPart(60), unrestricted: new RequirementPart(480)),
         );
 
         self::assertSame(300, $strictest->additionalVerification?->maxAgeSeconds);
@@ -85,6 +96,7 @@ final class RequirementTest extends TestCase
         self::assertSame(AssuranceLevel::AAL3, $strictest->minimumLevel?->level);
         self::assertSame(900, $strictest->minimumLevel->maxAgeSeconds);
         self::assertSame(60, $strictest->phishingResistance?->maxAgeSeconds);
+        self::assertSame(240, $strictest->unrestricted?->maxAgeSeconds);
 
         $higherSecond = Requirement::strictest(
             new Requirement(minimumLevel: new LevelRequirement(AssuranceLevel::AAL1, 30)),

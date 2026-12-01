@@ -253,7 +253,7 @@ final class TrustedProviderEvidence implements ExternalEvidencePolicy
     {
         $unmet = new RequirementEvaluation($requirement->kinds());
 
-        if ($requirement->minimumLevel !== null || $requirement->phishingResistance !== null) {
+        if ($requirement->minimumLevel !== null || $requirement->phishingResistance !== null || $requirement->unrestricted !== null) {
             return $unmet; // parts this policy cannot vouch for
         }
 
@@ -576,14 +576,17 @@ seam has a default that works alone.
 
 - Bind `Contracts\AdditionalFactorPolicy` (the default, `NeverRequireAdditionalFactor`, asks for nothing). It answers
   what a session's authentication must include beyond its first factor as this package's own `Requirements\Requirement`
-  (an additional verification, multifactor, a minimum assurance level, phishing resistance, each with an optional
-  maximum age). It is asked about every admitted identity's sign-in, from `signIn()` and `start()`, before any principal
-  is chosen, again whenever its pending session is acted on, and when a refresh or a switch returns the session to
-  pending under its destination tenant's policy or `factorRemoved()` or `factorChanged()` judges the current session
-  again (never on a refresh or switch that tenant's policy lets through), inside `WriteConnection::during()` for the
-  identity, with an `AdditionalFactorContext`: the application, the identity, the first factor's whole recorded proof
-  (`Proofs\RecordedProof`: method, channel, observed properties, `amr` values, time), the client, and the session the
-  client proved; it names no principal or tenant (see [Additional factors](signing-in.md#additional-factors)).
+  (an additional verification, multifactor, a minimum assurance level, phishing resistance, an unrestricted
+  authentication, each with an optional maximum age). An unrestricted part is met only by an authentication that relies
+  on no restricted authenticator, and every other part asked must be met by such an authentication, within the shorter
+  of the ages; only the bound check and evidence policy judge it, as they do every part. The policy is asked about every
+  admitted identity's sign-in, from `signIn()` and `start()`, before any principal is chosen, again whenever its pending
+  session is acted on, and when a refresh or a switch returns the session to pending under its destination tenant's
+  policy or `factorRemoved()` or `factorChanged()` judges the current session again (never on a refresh or switch that
+  tenant's policy lets through), inside `WriteConnection::during()` for the identity, with an `AdditionalFactorContext`:
+  the application, the identity, the first factor's whole recorded proof (`Proofs\RecordedProof`: method, channel,
+  observed properties, `amr` values, time), the client, and the session the client proved; it names no principal or
+  tenant (see [Additional factors](signing-in.md#additional-factors)).
 - Bind `Contracts\RequirementCheck` (the default, `MeetNoRequirement`, meets nothing). It is the one judge of whether a
   session's proofs meet a requirement: the identity-level one above and the further factor a tenant's authentication
   policy requires, at sign-in (the first factor alone, in memory: a requirement the first factor meets activates the

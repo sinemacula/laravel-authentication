@@ -523,6 +523,6 @@ final class RefreshTokenCookieIntegrationTest extends TestCase
      */
     private static function namesSet(TestResponse $response): array
     {
-        return array_values(array_map(static fn (Cookie $cookie): string => $cookie->getName(), $response->headers->getCookies()));
+        return array_map(static fn (Cookie $cookie): string => $cookie->getName(), $response->headers->getCookies());
     }
 }

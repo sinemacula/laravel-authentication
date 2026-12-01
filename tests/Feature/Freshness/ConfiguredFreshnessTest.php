@@ -699,6 +699,36 @@ final class ConfiguredFreshnessTest extends TestCase
     }
 
     /**
+     * An unrestricted part within an age is judged like any other, alone or
+     * with a part it gives the shorter age to.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAnUnrestrictedPartIsMetWithinItsAge(): void
+    {
+        $record = $this->signedIn();
+
+        app()->instance(RequirementCheck::class, new AgeingRequirementCheck);
+
+        $unrestricted = new Requirement(unrestricted: new RequirementPart(600));
+        $combined     = new Requirement(minimumLevel: new LevelRequirement(AssuranceLevel::AAL2, 600), unrestricted: new RequirementPart(300));
+
+        self::assertNull(self::metUntil($record, 'mfa.add_factor', $unrestricted));
+
+        self::recordProof($record, ProofKind::ADDITIONAL_FACTOR, $this->now->subSeconds(100), ['otp'], new Evaluation(true, true));
+
+        self::assertEquals($this->now->addSeconds(500), self::metUntil($record, 'mfa.add_factor', $unrestricted));
+        self::assertEquals($this->now->addSeconds(200), self::metUntil($record, 'mfa.add_factor', $combined));
+
+        $this->clockAt($this->now->addSeconds(200));
+
+        self::assertNull(self::metUntil($record, 'mfa.add_factor', $combined));
+        self::assertEquals($this->now->addSeconds(500), self::metUntil($record, 'mfa.add_factor', $unrestricted));
+    }
+
+    /**
      * A requirement met with no time it is met until is never fresh.
      *
      * @return void
@@ -841,6 +871,10 @@ final class ConfiguredFreshnessTest extends TestCase
         yield 'a level older than a day' => [self::level($tooOld)];
 
         yield 'phishing resistance older than a day' => [new Requirement(phishingResistance: new RequirementPart($tooOld))];
+
+        yield 'unrestricted of any age' => [new Requirement(unrestricted: new RequirementPart)];
+
+        yield 'unrestricted older than a day' => [new Requirement(unrestricted: new RequirementPart($tooOld))];
     }
 
     /**
