@@ -1688,6 +1688,32 @@ final class PendingSessionsTest extends TestCase
     }
 
     /**
+     * A factor whose tenant no longer accepts the session's first factor is
+     * refused as `first_factor_not_accepted` and rolls back its proof.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAFactorWhoseTenantNoLongerAcceptsTheFirstFactorIsRefusedAndStoresNothing(): void
+    {
+        [$member] = $this->seedMember();
+
+        [$credential, $pending] = $this->pendingSignIn('members', 'member@example.test');
+
+        $proofs = SessionProof::query()->count();
+
+        app()->instance(TenantAuthenticationPolicy::class, new ScriptedTenantAuthenticationPolicy(new TenantRequirement('v1', acceptsFirstFactor: false)));
+
+        $refused = $this->sessions('members')->satisfy($credential, self::adapterProof($member, 'members', $pending->id, Purpose::SIGN_IN), self::requestClient());
+
+        self::assertSame(FailureReason::FIRST_FACTOR_NOT_ACCEPTED, $refused->reason);
+        self::assertSame($proofs, SessionProof::query()->count());
+        self::assertSame(SessionStatus::PENDING, Session::query()->sole()->getStatus());
+        self::assertNotNull($this->sessions('members')->pending($credential));
+    }
+
+    /**
      * A pending session names the strictest requirement it still falls short
      * of, with its counting proofs.
      *

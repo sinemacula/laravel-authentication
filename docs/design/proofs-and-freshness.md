@@ -132,11 +132,11 @@ session holds; the token's claims and every freshness answer are worked out from
   locked row the session must still be of the same generation, owned by the link's identity, with a provenance that
   records exactly the result's connection and the link's id, byte for byte (`link_mismatch`; a session recorded with no
   link never matches). With the proof recorded, the session must still meet its tenant's authentication policy, as at
-  every redemption (`sso_required`, `additional_factor_required`; the proof rolls back). The proof is timed at the
-  provider's time, never after now and never moved up to the session's start, so the new token's `auth_time` is the
-  later of the session's and the provider's, decided under that lock. `externalStanding()` answers the same checks
-  without writing, under the same lock inside a transaction, reading the provenance current there, and with none outside
-  one (when no link id is given, through any link of the connection).
+  every redemption (`sso_required`, `first_factor_not_accepted`, `additional_factor_required`; the proof rolls back).
+  The proof is timed at the provider's time, never after now and never moved up to the session's start, so the new
+  token's `auth_time` is the later of the session's and the provider's, decided under that lock. `externalStanding()`
+  answers the same checks without writing, under the same lock inside a transaction, reading the provenance current
+  there, and with none outside one (when no link id is given, through any link of the connection).
 - A step-up (`SessionService::stepUp()`) and a reauthentication (`reauthenticate()`) share `Sessions\ProofIssuance`:
   in one transaction on the session's connection, the session's row is locked; the session must exist, be this guard's,
   live and a person's; the operation's own check runs on the locked row; the session is admitted again as a refresh
@@ -373,18 +373,19 @@ session holds; the token's claims and every freshness answer are worked out from
   externally, that gap ends at its key, and a new external sign-in, whose key comes after it, does not wait. A refresh's
   issuance (`history(true)`) of the same session takes the same records and the same edge gap, so a judgement before a
   refresh's, a switch's, a step-up's, a reauthentication's or an activation's issuance takes early what the issuance
-  holds later, and adds only the provenance lock where the policy names connections; `factorChanged()`,
-  `factorRemoved()`, a pending action that leaves the session pending, a refresh or a switch that returns it to pending,
-  and a reauthentication at the provider its tenant refuses hold them without an issuance. `tenantPolicyChanged()` over
-  three sessions holds every judged session's records, the gap after the newest and the gaps between them (and with a
-  named connection the provenance gap) until it commits; it also holds every key of the tenant's live sessions in memory
-  for the call (for a thousand and one sessions its peak memory rose by about 70 KB, to 21.6 MB, measured on SQLite).
-  The trade is right: the reads judge security state (whether a session keeps acting or returns to pending, whether a
-  voided factor still counts, whether a reused key still establishes through the tenant's connection), and a stale read
-  fails open in the void and reuse cases; the added waits fall where an issuance's already do (the edges of each judged
-  session's range, and the provenance only when connections are named), happen only on MySQL and MariaDB at REPEATABLE
-  READ, last as long as the judging transaction, and are of the class the sessions guide already documents for an
-  issuance inside a caller's transaction; and InnoDB gives no narrower current read at REPEATABLE READ.
+  holds later, and adds only the provenance lock where the connection is read (the policy names connections or reads
+  it); `factorChanged()`, `factorRemoved()`, a pending action that leaves the session pending, a refresh or a switch
+  that returns it to pending, and a reauthentication at the provider its tenant refuses hold them without an issuance.
+  `tenantPolicyChanged()` over three sessions holds every judged session's records, the gap after the newest and the
+  gaps between them (and with a named connection the provenance gap) until it commits; it also holds every key of the
+  tenant's live sessions in memory for the call (for a thousand and one sessions its peak memory rose by about 70 KB, to
+  21.6 MB, measured on SQLite). The trade is right: the reads judge security state (whether a session keeps acting or
+  returns to pending, whether a voided factor still counts, whether a reused key still establishes through the tenant's
+  connection), and a stale read fails open in the void and reuse cases; the added waits fall where an issuance's already
+  do (the edges of each judged session's range, and the provenance only when the connection is read), happen only on
+  MySQL and MariaDB at REPEATABLE READ, last as long as the judging transaction, and are of the class the sessions guide
+  already documents for an issuance inside a caller's transaction; and InnoDB gives no narrower current read at
+  REPEATABLE READ.
 - Measured the same way for a freshness judgement under the lock (`freshProof()` asked current, or a gate verdict with
   no requirement of the factor package's), the session's row held `X,REC_NOT_GAP`: for `factor_change` (its two kinds,
   `additional_factor` and `recovery_code`) on the middle of three sessions with a first factor and one step-up, a

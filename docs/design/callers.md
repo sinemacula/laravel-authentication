@@ -32,10 +32,10 @@ uses for the caller's own instance, are the application's: the package binds no 
   - refresh: the guard's transport's `extract()` and, once it answered something, the request's `ClientContext`,
     handed to `SessionService::refreshCredential()`, which judges the token on that client (cookie or body),
     proves and admits the token as a refresh would, without rotating it (`refresh-token-transport.md`), and judges the
-    session against its tenant's authentication policy as a refresh does, writing nothing: `sso_required` for a session
-    the next refresh would revoke, `additional_factor_required` for one it would return to pending. A replayed token
-    revokes its session as `rotation_reuse`, as every path that accepts a refresh token does, so a read route behind
-    `authentication.refresh` can revoke a session.
+    session against its tenant's authentication policy as a refresh does, writing nothing: `sso_required` or
+    `first_factor_not_accepted` for a session the next refresh would revoke, `additional_factor_required` for one it
+    would return to pending. A replayed token revokes its session as `rotation_reuse`, as every path that accepts a
+    refresh token does, so a read route behind `authentication.refresh` can revoke a session.
   - pending: the `session.pending_credential_field` body field (JSON or form body, never the query string or a header),
     whose session `SessionService::pending()` finds, and the session must allow the declared action now (the first
     outstanding requirement's actions).

@@ -107,7 +107,7 @@ final class TenantPolicyCheck
 
             // A pending session's further factor is judged when it activates.
             $judged = !$requirement->factor->isEmpty() && $pending()
-                ? new TenantRequirement($requirement->version, connections: $requirement->connections)
+                ? new TenantRequirement($requirement->version, connections: $requirement->connections, acceptsFirstFactor: $requirement->acceptsFirstFactor)
                 : $requirement;
 
             return self::judge($judged, $context, $now, $source);
@@ -139,9 +139,10 @@ final class TenantPolicyCheck
             ->value($session->getStatusName()) === SessionStatus::PENDING->value;
 
         return match (self::again($guard, $admitted, $session, $client, $pending, $now)?->standing) {
-            TenantPolicyStanding::SSO_REQUIRED    => FailureReason::SSO_REQUIRED,
-            TenantPolicyStanding::FACTOR_REQUIRED => FailureReason::ADDITIONAL_FACTOR_REQUIRED,
-            default                               => null,
+            TenantPolicyStanding::SSO_REQUIRED              => FailureReason::SSO_REQUIRED,
+            TenantPolicyStanding::FIRST_FACTOR_NOT_ACCEPTED => FailureReason::FIRST_FACTOR_NOT_ACCEPTED,
+            TenantPolicyStanding::FACTOR_REQUIRED           => FailureReason::ADDITIONAL_FACTOR_REQUIRED,
+            default                                         => null,
         };
     }
 
@@ -194,6 +195,10 @@ final class TenantPolicyCheck
     {
         if ($requirement->connections !== null && !$requirement->admitsConnection($context->connectionId())) {
             return new TenantPolicyVerdict(TenantPolicyStanding::SSO_REQUIRED, $requirement->version);
+        }
+
+        if (!$requirement->acceptsFirstFactor) {
+            return new TenantPolicyVerdict(TenantPolicyStanding::FIRST_FACTOR_NOT_ACCEPTED, $requirement->version);
         }
 
         $firstFactor = $requirement->factor->isEmpty() ? null : RequirementJudge::firstFactor($context->session, null, $source);

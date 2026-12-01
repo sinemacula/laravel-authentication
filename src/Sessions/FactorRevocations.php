@@ -32,7 +32,6 @@ use SineMacula\Laravel\Authentication\SessionRecords\SessionDeadlines;
 use SineMacula\Laravel\Authentication\SessionRecords\SessionLookup;
 use SineMacula\Laravel\Authentication\SessionRecords\SessionOwnership;
 use SineMacula\Laravel\Authentication\Support\PrincipalReference;
-use SineMacula\Laravel\Authentication\Tenancy\Enums\TenantPolicyStanding;
 use SineMacula\Laravel\Authentication\Tenancy\TenantPolicyCheck;
 
 /**
@@ -354,7 +353,7 @@ final readonly class FactorRevocations
 
         $policy = TenantPolicyCheck::check($guard, $admitted, $locked, $this->context->client(), $now, new ProofSource(current: true));
 
-        return $policy->standing === TenantPolicyStanding::SSO_REQUIRED ? null : [$admitted, $policy];
+        return $policy->standing->refusal() === null ? [$admitted, $policy] : null;
     }
 
     /**

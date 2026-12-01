@@ -22,6 +22,7 @@ use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use SineMacula\Laravel\Authentication\Contracts\AttemptLimiter;
 use SineMacula\Laravel\Authentication\Contracts\AuthenticationEvent;
+use SineMacula\Laravel\Authentication\Contracts\TenantAuthenticationPolicy;
 use SineMacula\Laravel\Authentication\Events\AuthenticationFailed;
 use SineMacula\Laravel\Authentication\Events\Enums\AuthenticationFlow;
 use SineMacula\Laravel\Authentication\Events\Enums\FailureReason;
@@ -48,10 +49,12 @@ use SineMacula\Laravel\Authentication\Sessions\SessionRefresh;
 use SineMacula\Laravel\Authentication\Sessions\SessionService;
 use SineMacula\Laravel\Authentication\Sessions\SignedInSession;
 use SineMacula\Laravel\Authentication\Support\IdentifierCoercion;
+use SineMacula\Laravel\Authentication\Tenancy\TenantRequirement;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Concerns\InspectsIssuanceGuards;
 use Tests\Concerns\InteractsWithSessions;
 use Tests\Fixtures\Events\EventContextAssertions;
+use Tests\Fixtures\Tenancy\ScriptedTenantAuthenticationPolicy;
 use Tests\TestCase;
 
 /**
@@ -252,6 +255,33 @@ final class SessionRefreshTest extends TestCase
 
         self::assertCount(3, $this->recorded);
         self::assertIsModel($tenant, $guard->tenant());
+    }
+
+    /**
+     * A refresh credential whose tenant no longer accepts the session's first
+     * factor has no caller, and nothing is written.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testACredentialWhoseFirstFactorIsNoLongerAcceptedHasNoCaller(): void
+    {
+        $this->seedMember();
+
+        $session = $this->signedIn('members', 'member@example.test');
+        $before  = (array) DB::table('authentication_sessions')->sole();
+
+        app()->instance(TenantAuthenticationPolicy::class, new ScriptedTenantAuthenticationPolicy(new TenantRequirement('v2', acceptsFirstFactor: false)));
+
+        $this->recordEvents(self::EVENTS);
+
+        self::assertSame(
+            FailureReason::FIRST_FACTOR_NOT_ACCEPTED,
+            $this->sessions('members')->refreshCredential(self::bodyToken($session->tokens), self::requestClient()),
+        );
+        self::assertSame([], $this->recordedClasses());
+        self::assertEquals($before, (array) DB::table('authentication_sessions')->sole());
     }
 
     /**

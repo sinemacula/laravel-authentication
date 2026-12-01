@@ -61,6 +61,10 @@ enum FailureReason: string
     // one of its connections, and this one was not
     case SSO_REQUIRED = 'sso_required';
 
+    // The tenant's authentication policy does not accept the first factor the
+    // session, or sign-in, was established with
+    case FIRST_FACTOR_NOT_ACCEPTED = 'first_factor_not_accepted';
+
     // The guard requires the identifier the sign-in used to be verified, and it
     // is not
     case IDENTIFIER_UNVERIFIED = 'identifier_unverified';

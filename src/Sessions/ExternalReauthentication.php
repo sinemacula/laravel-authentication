@@ -298,9 +298,10 @@ final readonly class ExternalReauthentication
     private static function shortfall(string $guard, Admitted $admitted, EloquentSession&Model $session, ClientContext $client, CarbonImmutable $now): ?FailureReason
     {
         return match (TenantPolicyCheck::check($guard, $admitted, $session, $client, $now, new ProofSource(current: true))->standing) {
-            TenantPolicyStanding::SSO_REQUIRED    => FailureReason::SSO_REQUIRED,
-            TenantPolicyStanding::FACTOR_REQUIRED => FailureReason::ADDITIONAL_FACTOR_REQUIRED,
-            TenantPolicyStanding::MET             => null,
+            TenantPolicyStanding::SSO_REQUIRED              => FailureReason::SSO_REQUIRED,
+            TenantPolicyStanding::FIRST_FACTOR_NOT_ACCEPTED => FailureReason::FIRST_FACTOR_NOT_ACCEPTED,
+            TenantPolicyStanding::FACTOR_REQUIRED           => FailureReason::ADDITIONAL_FACTOR_REQUIRED,
+            TenantPolicyStanding::MET                       => null,
         };
     }
 

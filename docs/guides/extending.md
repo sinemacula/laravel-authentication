@@ -151,20 +151,24 @@ and user agent, or `null` when `tenantPolicyChanged()` judges the tenant's sessi
 (`pending()`), since neither acts for the client the session belongs to; `connectionId()` adds the connection the
 session was established through, or `null` when no external provider established it) and answers a
 `Tenancy\TenantRequirement`: a `version` (1 to 64 characters, or `null`), a further factor as a
-`Requirements\Requirement` (empty asks for none), and the `connections` a session must have been established through
-(`null` for no such requirement, `[]` for none that satisfies). Exemptions are the policy's own answer: answer an exempt
-identity's sessions with nothing required. A policy that judges by the client decides what a `null` client is held to,
-and `tenantPolicyChanged()` judges the tenant's sessions against that answer. The context's `rejudging` is `true` when
-the package judges a session already written again (the check after a sign-in, choice or switch commits, which carries
-that call's client, and both passes of `tenantPolicyChanged()`) and `false` when it judges a call it is about to admit,
-so a policy that records something per judgement, such as an exemption used, records it only when `rejudging` is
-`false`. The `connectionId()` is the sign-in's own while its session is not yet written, and otherwise the one the
-session's provenance records. It is found when first asked and kept, so a policy that never calls it, and a judgement
-that names no connections, cost no read; one that does read it shares that single read with the judgement. Read it
-inside `requirementFor()`: when the check ends, a connection not yet read is never read, and asking for it throws a
-`LogicException` (the session's key may name another session by then), so do not keep the context to read it later; one
-already read stays readable. In a test, build the context with a closure,
-`new TenantPolicyContext(..., connectionId: fn (): ?string => 'conn-a')`.
+`Requirements\Requirement` (empty asks for none), the `connections` a session must have been established through (`null`
+for no such requirement, `[]` for none that satisfies), and `acceptsFirstFactor` (`true` by default): `false` when the
+tenant does not accept the first factor the session, or sign-in, was established with, such as a connection it does not
+trust, judged from `connectionId()`. Connections are judged first, so a session that falls short of both is
+`sso_required`; one that only `acceptsFirstFactor` refuses is `first_factor_not_accepted`, wherever a missing connection
+would refuse it. Connection ids are opaque to the package, so only the policy says which of them a tenant trusts.
+Exemptions are the policy's own answer: answer an exempt identity's sessions with nothing required. A policy that judges
+by the client decides what a `null` client is held to, and `tenantPolicyChanged()` judges the tenant's sessions against
+that answer. The context's `rejudging` is `true` when the package judges a session already written again (the check
+after a sign-in, choice or switch commits, which carries that call's client, and both passes of `tenantPolicyChanged()`)
+and `false` when it judges a call it is about to admit, so a policy that records something per judgement, such as an
+exemption used, records it only when `rejudging` is `false`. The `connectionId()` is the sign-in's own while its session
+is not yet written, and otherwise the one the session's provenance records. It is found when first asked and kept, so a
+policy that never calls it, and a judgement that names no connections, cost no read; one that does read it shares that
+single read with the judgement. Read it inside `requirementFor()`: when the check ends, a connection not yet read is
+never read, and asking for it throws a `LogicException` (the session's key may name another session by then), so do not
+keep the context to read it later; one already read stays readable. In a test, build the context with a closure, `new
+TenantPolicyContext(..., connectionId: fn (): ?string => 'conn-a')`.
 
 ```php
 use SineMacula\Laravel\Authentication\Contracts\TenantAuthenticationPolicy;
@@ -177,12 +181,14 @@ final class OrganisationPolicy implements TenantAuthenticationPolicy
 {
     public function requirementFor(TenantPolicyContext $context): TenantRequirement
     {
-        $settings = TenantSecurity::query()->where('tenant_id', $context->tenant->getTenantIdentifier())->first();
+        $settings   = TenantSecurity::query()->where('tenant_id', $context->tenant->getTenantIdentifier())->first();
+        $connection = $context->connectionId();
 
         return new TenantRequirement(
             version: $settings?->version,
             factor: $settings?->requires_mfa ? new Requirement(new RequirementPart(maxAgeSeconds: 43200)) : new Requirement,
             connections: $settings?->sso_connections,
+            acceptsFirstFactor: $connection === null || in_array($connection, $settings?->trusted_connections ?? [], true),
         );
     }
 }
@@ -923,9 +929,11 @@ binds a fake `AuthenticationContexts`.
   credential. The adapter's own contributor reads it as `$subject->provenance()?->providerContext?->toArray()`, in the
   same read as the rest of the provenance, and reports what it wants of it under its own namespace (`sso.*`, say); the
   package's own `authentication` keys carry nothing of it.
-- A tenant that requires sign-in through its connections says so through its `TenantAuthenticationPolicy` (see
-  [Tenant authentication policies](#tenant-authentication-policies)): a session established through none of them is
-  refused as `sso_required`, at sign-in and at refresh (which also revokes it).
+- A tenant that requires sign-in through its connections says so through its `TenantAuthenticationPolicy` (see [Tenant
+  authentication policies](#tenant-authentication-policies)): a session established through none of them is refused as
+  `sso_required`, at sign-in and at refresh (which also revokes it). A tenant that does not trust a connection another
+  tenant's session was established through answers `acceptsFirstFactor: false` for it, refused the same way as
+  `first_factor_not_accepted`.
 - Inside the transaction in which it redeems a reauthentication handoff, the adapter hands the identifier of the session
   the handoff names, the result and the request's client, to
   `Auth::sessions($guard)->reauthenticateExternally($sessionId, $result, $client)` (see [At

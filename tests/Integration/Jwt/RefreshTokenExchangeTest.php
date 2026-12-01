@@ -171,6 +171,28 @@ final class RefreshTokenExchangeTest extends TestCase
     }
 
     /**
+     * A refresh whose tenant no longer accepts the session's first factor
+     * revokes the session.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testARefreshWhoseFirstFactorIsNoLongerAcceptedRevokesTheSession(): void
+    {
+        [, , $tenant] = $this->seedMember();
+
+        $session = $this->signIn();
+
+        $this->advance(5);
+
+        $this->requirements[self::keyOf($tenant)] = new TenantRequirement('v2', acceptsFirstFactor: false);
+
+        self::assertSame(FailureReason::FIRST_FACTOR_NOT_ACCEPTED, $this->refresh(self::bodyRefreshToken($session->tokens))->reason);
+        self::assertSame(RevocationReason::TENANT_POLICY_CHANGED->value, DB::table('authentication_sessions')->value('revoked_reason'));
+    }
+
+    /**
      * A rotation losing to a switch of the tenant is refused as
      * `session_tenant_mismatch`.
      *

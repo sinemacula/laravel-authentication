@@ -35,7 +35,6 @@ use SineMacula\Laravel\Authentication\Sessions\Enums\PendingRequirement;
 use SineMacula\Laravel\Authentication\Sessions\Enums\SessionStatus;
 use SineMacula\Laravel\Authentication\Support\IdentifierCoercion;
 use SineMacula\Laravel\Authentication\Support\PrincipalReference;
-use SineMacula\Laravel\Authentication\Tenancy\Enums\TenantPolicyStanding;
 use SineMacula\Laravel\Authentication\Tenancy\TenantSelection;
 
 /**
@@ -378,8 +377,10 @@ final readonly class PendingSessions
     ): Refused|SignInResult {
         $policy = $this->evaluation->tenantPolicy($identity, $principal, $tenant, $session, $call->client, $now, current: true);
 
-        if ($policy->standing === TenantPolicyStanding::SSO_REQUIRED) {
-            return new Refused(FailureReason::SSO_REQUIRED, $identity, $principal, $tenant, $session);
+        $refusal = $policy->standing->refusal();
+
+        if ($refusal !== null) {
+            return new Refused($refusal, $identity, $principal, $tenant, $session);
         }
 
         $first       = PendingTransitions::firstFactorOf($session, $policy, current: true);

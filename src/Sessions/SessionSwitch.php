@@ -329,9 +329,10 @@ final readonly class SessionSwitch
         $missed  = fn (): AuthenticationFailed|ReturnedToPending|SwitchedPrincipal => $this->afterLostSwitch($session, $destination, $presented, $now);
 
         return match ($verdict->standing) {
-            TenantPolicyStanding::SSO_REQUIRED    => self::refused(FailureReason::SSO_REQUIRED, $this->eventContext($session, $destination)),
-            TenantPolicyStanding::FACTOR_REQUIRED => $this->toPending($session, $destination, $verdict, $now, $missed),
-            TenantPolicyStanding::MET             => $this->rotateTo($session, $destination, $presented, [$deadlines, $verdict->version], $now),
+            TenantPolicyStanding::SSO_REQUIRED              => self::refused(FailureReason::SSO_REQUIRED, $this->eventContext($session, $destination)),
+            TenantPolicyStanding::FIRST_FACTOR_NOT_ACCEPTED => self::refused(FailureReason::FIRST_FACTOR_NOT_ACCEPTED, $this->eventContext($session, $destination)),
+            TenantPolicyStanding::FACTOR_REQUIRED           => $this->toPending($session, $destination, $verdict, $now, $missed),
+            TenantPolicyStanding::MET                       => $this->rotateTo($session, $destination, $presented, [$deadlines, $verdict->version], $now),
         };
     }
 
@@ -448,9 +449,10 @@ final readonly class SessionSwitch
         $missed  = fn (): AuthenticationFailed => self::refused(FailureReason::ROTATION_CONFLICT, $this->eventContext($session, $admitted));
 
         return match ($verdict->standing) {
-            TenantPolicyStanding::SSO_REQUIRED    => self::refused(FailureReason::SSO_REQUIRED, $this->eventContext($session, $admitted)),
-            TenantPolicyStanding::FACTOR_REQUIRED => $this->toPending($session, $admitted, $verdict, $now, $missed),
-            TenantPolicyStanding::MET             => new SwitchedPrincipal(
+            TenantPolicyStanding::SSO_REQUIRED              => self::refused(FailureReason::SSO_REQUIRED, $this->eventContext($session, $admitted)),
+            TenantPolicyStanding::FIRST_FACTOR_NOT_ACCEPTED => self::refused(FailureReason::FIRST_FACTOR_NOT_ACCEPTED, $this->eventContext($session, $admitted)),
+            TenantPolicyStanding::FACTOR_REQUIRED           => $this->toPending($session, $admitted, $verdict, $now, $missed),
+            TenantPolicyStanding::MET                       => new SwitchedPrincipal(
                 self::exchanged($admitted, $session, $this->issue($admitted, $session, RefreshTokenHasher::successor($presented[0]), $now)),
                 PrincipalReference::type($admitted->principal),
                 PrincipalReference::id($admitted->principal),

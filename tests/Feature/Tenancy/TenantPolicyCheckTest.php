@@ -206,6 +206,73 @@ final class TenantPolicyCheckTest extends TestCase
     }
 
     /**
+     * A first factor the policy does not accept is refused, at the answer's
+     * version, while one it accepts is judged as before.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAFirstFactorThePolicyDoesNotAcceptIsRefused(): void
+    {
+        [$member, $membership, $tenant] = $this->seedMember();
+
+        $password = $this->signedIn();
+        $external = $this->sessions('members')->signInExternally($this->linkedResult($member, 'x-idp'), self::asPrincipal($membership))->session?->record;
+
+        self::assertNotNull($external);
+
+        $verdict = fn (?SessionContract $session): TenantPolicyVerdict => TenantPolicyCheck::check(
+            'members',
+            new Admitted($member, $membership, $tenant),
+            $session,
+            null,
+            CarbonImmutable::now(),
+        );
+
+        $this->policy->answer = static fn (TenantPolicyContext $context): TenantRequirement => new TenantRequirement(
+            'v2',
+            new Requirement(new RequirementPart),
+            acceptsFirstFactor: $context->connectionId() !== 'x-idp',
+        );
+
+        $refused = $verdict($external);
+
+        self::assertSame([TenantPolicyStanding::FIRST_FACTOR_NOT_ACCEPTED, 'v2'], [$refused->standing, $refused->version]);
+        self::assertTrue($refused->factor->isEmpty());
+        self::assertNull($refused->firstFactor);
+        self::assertSame(TenantPolicyStanding::FACTOR_REQUIRED, $verdict($password)->standing);
+
+        $this->policy->answer = null;
+
+        self::assertSame(TenantPolicyStanding::MET, $verdict($external)->standing);
+    }
+
+    /**
+     * Connections are judged before the first factor, so a session failing both
+     * is `sso_required`.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testConnectionsAreJudgedBeforeTheFirstFactor(): void
+    {
+        [$member, $membership, $tenant] = $this->seedMember();
+
+        $now      = CarbonImmutable::now();
+        $answered = new TenantRequirement('v4', connections: ['conn-a'], acceptsFirstFactor: false);
+        $external = SessionEvidence::of(SignInProof::external('sso', new Provenance('conn-a'), $now));
+        $password = SessionEvidence::of(UndescribedSignInProof::of('password', $now));
+
+        $sso   = self::judged($answered, $tenant, $member, $membership, null, $now, new ProofSource($password));
+        $first = self::judged($answered, $tenant, $member, $membership, null, $now, new ProofSource($external));
+
+        self::assertSame([TenantPolicyStanding::SSO_REQUIRED, 'v4'], [$sso->standing, $sso->version]);
+        self::assertSame([TenantPolicyStanding::FIRST_FACTOR_NOT_ACCEPTED, 'v4'], [$first->standing, $first->version]);
+    }
+
+    /**
      * A sign-in's own evidence decides the connection, without reading the
      * session.
      *
@@ -675,6 +742,13 @@ final class TenantPolicyCheckTest extends TestCase
         $this->policy->requirement = new TenantRequirement('v2', new Requirement(new RequirementPart), ['conn-a']);
 
         self::assertSame(TenantPolicyStanding::SSO_REQUIRED, $again(true)?->standing);
+
+        $this->policy->requirement = new TenantRequirement('v3', new Requirement(new RequirementPart), acceptsFirstFactor: false);
+
+        $refused = $again(true);
+
+        self::assertNotNull($refused);
+        self::assertSame([TenantPolicyStanding::FIRST_FACTOR_NOT_ACCEPTED, 'v3'], [$refused->standing, $refused->version]);
     }
 
     /**
@@ -804,6 +878,10 @@ final class TenantPolicyCheckTest extends TestCase
         Session::query()->whereKey($session->getKey())->update([$session->getStatusName() => SessionStatus::PENDING->value]);
 
         self::assertNull($shortfall());
+
+        $this->policy->requirement = new TenantRequirement('v1', new Requirement(new RequirementPart), acceptsFirstFactor: false);
+
+        self::assertSame(FailureReason::FIRST_FACTOR_NOT_ACCEPTED, $shortfall());
 
         $session->setAttribute($session->getTenantPolicyVersionName(), 'v1');
 

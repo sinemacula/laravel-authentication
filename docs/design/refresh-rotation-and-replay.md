@@ -86,15 +86,15 @@ other rotated token as a replay that revokes the session.
   (`Tenancy\TenantPolicyCheck`; never skipped on a recorded version): a session that must have been established through
   a connection it was not is revoked (`tenant_policy_changed`, `RefreshRotationStore::revokeAsLoaded()`, which applies
   only while the row is active with the loaded refresh digest, principal and tenant, so a session a switch moved
-  meanwhile is never revoked for the tenant it left) and refused as `sso_required`; one that lacks a further factor
-  returns to pending (`PendingTransitions::returnToPending()`, one compare-and-swap on the loaded refresh digest,
-  principal, tenant, policy version, deadlines and `status = active`, recording the version answered), and the result is
-  pending, with a pending credential and no pair; one that meets it rotates, the swap matching the loaded
-  `tenant_policy_version` and writing the answered one when it differs, so a version the policy-change helper wrote in
-  between makes the swap miss and the refresh be judged again. A lost revocation or return to pending is judged again as
-  a lost rotation is, except that a grace retry gets no pair (`rotation_conflict`): the policy this exchange asked
-  refused one. A pending session's refresh token is refused as `session_pending` before any digest is compared, so it is
-  never taken for a replay.
+  meanwhile is never revoked for the tenant it left) and refused as `sso_required`, as is one whose first factor the
+  tenant does not accept (`first_factor_not_accepted`); one that lacks a further factor returns to pending
+  (`PendingTransitions::returnToPending()`, one compare-and-swap on the loaded refresh digest, principal, tenant, policy
+  version, deadlines and `status = active`, recording the version answered), and the result is pending, with a pending
+  credential and no pair; one that meets it rotates, the swap matching the loaded `tenant_policy_version` and writing
+  the answered one when it differs, so a version the policy-change helper wrote in between makes the swap miss and the
+  refresh be judged again. A lost revocation or return to pending is judged again as a lost rotation is, except that a
+  grace retry gets no pair (`rotation_conflict`): the policy this exchange asked refused one. A pending session's
+  refresh token is refused as `session_pending` before any digest is compared, so it is never taken for a replay.
 - Once a session of this guard is found, the whole exchange runs in one transaction on the session's connection (a
   savepoint inside a caller's), opened by the session's issuance guard (`SessionRecords\IssuanceGuard`, an increment of
   `issuance_sequence`). The session is then read again with a lock (`RefreshRotationStore::reload()`) and only the row

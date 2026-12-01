@@ -43,7 +43,6 @@ use SineMacula\Laravel\Authentication\Sessions\PendingTransitions;
 use SineMacula\Laravel\Authentication\Sessions\ReturnedToPending;
 use SineMacula\Laravel\Authentication\Support\IdentifierCoercion;
 use SineMacula\Laravel\Authentication\Support\PrincipalReference;
-use SineMacula\Laravel\Authentication\Tenancy\Enums\TenantPolicyStanding;
 use SineMacula\Laravel\Authentication\Tenancy\TenantPolicyCheck;
 use SineMacula\Laravel\Authentication\Tenancy\TenantPolicyVerdict;
 
@@ -314,13 +313,15 @@ final readonly class RefreshTokenExchange
         CarbonImmutable $now,
         ClientContext $client,
     ): AuthenticationFailed|ExchangedRefresh|ReturnedToPending {
-        if ($policy->standing === TenantPolicyStanding::SSO_REQUIRED) {
+        $refusal = $policy->standing->refusal();
+
+        if ($refusal !== null) {
 
             $reason  = RevocationReason::TENANT_POLICY_CHANGED;
             $revoked = $this->reported($record, $reason, $client, $this->store->revokeAsLoaded($record, $reason, $now));
 
             return $revoked
-                ? $this->refused(FailureReason::SSO_REQUIRED, $this->sessionContext($client, $record, $session->identity, $session->principal, $session->tenant))
+                ? $this->refused($refusal, $this->sessionContext($client, $record, $session->identity, $session->principal, $session->tenant))
                 : $this->afterLostRotation($record, $session, $rotationId, $now, $client, true);
         }
 

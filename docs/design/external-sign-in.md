@@ -100,8 +100,8 @@ link contract answers, and the package starts, reauthenticates and ends sessions
 3. From the linked identity on, the sign-in is `start()`'s (`SessionService::startFor()`): the identity reloaded
    through the guard's provider (the same class and key, `identity_unknown`), admitted, a passed deadline refused, the
    principals, the identity-level requirement, the tenant and its authentication policy (another connection required:
-   `sso_required`), judged against the provider's proof and any accepted evidence in memory. No attempt limit,
-   timebox or `Attempting`: nothing is guessed.
+   `sso_required`; this connection's sign-in not accepted: `first_factor_not_accepted`), judged against the provider's
+   proof and any accepted evidence in memory. No attempt limit, timebox or `Attempting`: nothing is guessed.
 4. The link's connection guard, then the session, its first proof and its provenance are written in one transaction, a
    savepoint in the adapter's; the reports and the guard's bind wait for its commit, and `ExternalResultRedeemed` (flow
    `sign_in`) follows the session's own events there, with the connection and the request reference in its context
@@ -138,10 +138,11 @@ link contract answers, and the package starts, reauthenticates and ends sessions
   rewritten owner) is judged under the lock: `session_revoked`, `session_unknown` or `link_mismatch`.
 - A reauthentication whose session, with its proof recorded, no longer meets its tenant's authentication policy, judged
   under the session's lock on its proofs and provenance read current, is `sso_required` (a connection the tenant no
-  longer admits) or `additional_factor_required` (a further factor the session, this proof's accepted evidence included,
-  does not meet): the proof rolls back in a savepoint (`Sessions\IssuanceRefused`, caught by `ProofIssuance`) and the
-  row is not written, so no version is recorded and the next refresh revokes the session or returns it to pending. A
-  first-factor reauthentication asks no tenant policy.
+  longer admits), `first_factor_not_accepted` (a first factor it no longer accepts) or `additional_factor_required` (a
+  further factor the session, this proof's accepted evidence included, does not meet): the proof rolls back in a
+  savepoint (`Sessions\IssuanceRefused`, caught by `ProofIssuance`) and the row is not written, so no version is
+  recorded and the next refresh revokes the session or returns it to pending. A first-factor reauthentication asks no
+  tenant policy.
 - A sign-in through a link racing that link's revocation is serialised by the adapter's own lock on the link, taken
   before the session's row; the package documents the order and does not enforce it. The revocation finds the link's
   sessions and their provenance (and a connection's, its provenance) with locking reads, which see what is committed

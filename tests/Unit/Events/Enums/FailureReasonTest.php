@@ -43,6 +43,7 @@ final class FailureReasonTest extends TestCase
             'tenant_ineligible',
             'principal_ineligible',
             'sso_required',
+            'first_factor_not_accepted',
             'identifier_unverified',
             'session_mismatch',
             'additional_factor_required',

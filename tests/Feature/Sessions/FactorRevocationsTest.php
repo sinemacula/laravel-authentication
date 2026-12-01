@@ -351,6 +351,10 @@ final class FactorRevocationsTest extends TestCase
         yield 'its tenant now requiring a connection' => ['members', 'member@example.test', static function (): void {
             app()->instance(TenantAuthenticationPolicy::class, new ScriptedTenantAuthenticationPolicy(new TenantRequirement(connections: ['conn-a'])));
         }];
+
+        yield 'its tenant no longer accepting its first factor' => ['members', 'member@example.test', static function (): void {
+            app()->instance(TenantAuthenticationPolicy::class, new ScriptedTenantAuthenticationPolicy(new TenantRequirement(acceptsFirstFactor: false)));
+        }];
     }
 
     /**

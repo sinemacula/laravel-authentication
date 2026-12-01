@@ -224,6 +224,7 @@ final class AdmissionRecheckTest extends TestCase
     public static function provideTenantPolicyChanges(): iterable
     {
         yield 'a connection' => [new TenantRequirement('v2', connections: ['conn-a']), FailureReason::SSO_REQUIRED];
+        yield 'a first factor not accepted' => [new TenantRequirement('v2', acceptsFirstFactor: false), FailureReason::FIRST_FACTOR_NOT_ACCEPTED];
         yield 'a further factor' => [new TenantRequirement('v2', new Requirement(new RequirementPart)), FailureReason::ADDITIONAL_FACTOR_REQUIRED];
     }
 

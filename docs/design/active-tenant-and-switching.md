@@ -50,20 +50,22 @@ session held back by the policy waits as `pending-sessions.md` describes; the pe
   when something changed.
 - A tenant's authentication policy (`TenantAuthenticationPolicy::requirementFor()`, default `RequireNothingOfTenants`)
   answers a `TenantRequirement`: a further factor (a `Requirement`), the connections the session must have been
-  established through (`null` for no requirement, `[]` for none that satisfies), and a version. It is asked inside
-  `WriteConnection::during()` for the tenant, with the application, identity, principal, session, the client of the
-  asking call (none for `tenantPolicyChanged()` and a pending session's lookup, which act for no client) and a lazy
-  `connectionId()` (the connection the session was established through, found when the policy or the judgement first
-  asks, and once: `TenantPolicyContext`), so exemptions are its own answer; a destination of no tenant
-  has no policy and asks nothing.
+  established through (`null` for no requirement, `[]` for none that satisfies), whether it accepts the first factor the
+  session was established with (`acceptsFirstFactor`, `true` by default; the policy judges it, typically from
+  `connectionId()`, since connection ids are opaque here), and a version. It is asked inside `WriteConnection::during()`
+  for the tenant, with the application, identity, principal, session, the client of the asking call (none for
+  `tenantPolicyChanged()` and a pending session's lookup, which act for no client) and a lazy `connectionId()` (the
+  connection the session was established through, found when the policy or the judgement first asks, and once:
+  `TenantPolicyContext`), so exemptions are its own answer; a destination of no tenant has no policy and asks nothing.
 - `TenantPolicyCheck::check()` judges a session, or a sign-in about to write one, against that answer: `SSO_REQUIRED`
   when it names connections the session was not established through (the provenance's connection), else
-  `FACTOR_REQUIRED` when the one judge (`Requirements\RequirementJudge`) does not find the further factor met, else
-  `MET`. The judge asks the bound `ExternalEvidencePolicy` first, for a session an external provider established that
-  holds accepted evidence (any of it, the newest first, and each piece must meet the whole requirement), then
-  `RequirementCheck::evaluate()`. The evidence is the sign-in's own in memory, or the session's provenance and proofs,
-  read only when the answer needs them, so the default policy costs no query, and read current when the session's row is
-  held locked (`Requirements\ProofSource`; see `proofs-and-freshness.md`). The defaults (`InsufficientEvidence`,
+  `FIRST_FACTOR_NOT_ACCEPTED` when it does not accept the first factor, else `FACTOR_REQUIRED` when the one judge
+  (`Requirements\RequirementJudge`) does not find the further factor met, else `MET`. The judge asks the bound
+  `ExternalEvidencePolicy` first, for a session an external provider established that holds accepted evidence (any of
+  it, the newest first, and each piece must meet the whole requirement), then `RequirementCheck::evaluate()`. The
+  evidence is the sign-in's own in memory, or the session's provenance and proofs, read only when the answer needs them,
+  so the default policy costs no query, and read current when the session's row is held locked
+  (`Requirements\ProofSource`; see `proofs-and-freshness.md`). The defaults (`InsufficientEvidence`,
   `MeetNoRequirement`) meet nothing: a further factor fails closed until an application trusts a provider's evidence or
   a further-factor package binds its check.
 - Where it is asked, and what a shortfall does: at sign-in with a selected principal (`sso_required` refuses and writes
@@ -75,7 +77,11 @@ session held back by the policy waits as `pending-sessions.md` describes; the pe
   revokes it; a factor returns it to pending); at an external reauthentication, which issues nothing when either falls
   short (`sso_required` or `additional_factor_required`); at `attempt()`, which cannot wait (the same two reasons); and
   when `Auth::caller()` reads a refresh credential, which cannot wait either and writes nothing (the same two reasons).
-  Never on a bearer request.
+  Never on a bearer request. A first factor the tenant does not accept (`first_factor_not_accepted`) falls short
+  everywhere as a connection does (`TenantPolicyStanding::refusal()` names both): nothing in the session repairs it,
+  since a reauthentication never replaces its first factor, so only a fresh sign-in with an accepted method meets the
+  policy, and a refused switch leaves the session in its current tenant. A pending session judged again for its
+  connection alone is judged for its first factor too.
 - The version answered is recorded on the session (`tenant_policy_version`) at activation, at a refresh and at a switch,
   and is part of the refresh's and the switch's compare-and-swap, so a version written by the helper in between makes
   them judge the session again.
@@ -152,8 +158,9 @@ session held back by the policy waits as `pending-sessions.md` describes; the pe
 - `tests/Feature/Sessions/SessionSwitchTest.php` (principal only, tenant only, both, back again, the destination's
   refusals and its policy), `tests/Integration/Sessions/SessionSwitchTest.php`
 - `tests/Feature/Sessions/TenantAuthenticationPolicyTest.php`, `tests/Feature/Tenancy/TenantPolicyCheckTest.php`,
-  `tests/Unit/Tenancy/TenantRequirementTest.php`, `tests/Unit/Requirements/RequirementTest.php`,
-  `tests/Unit/Requirements/RequirementSubjectTest.php`
+  `tests/Unit/Tenancy/TenantRequirementTest.php`, `tests/Unit/Tenancy/Enums/TenantPolicyStandingTest.php`,
+  `tests/Unit/Requirements/RequirementTest.php`, `tests/Unit/Requirements/RequirementSubjectTest.php`,
+  `tests/Feature/Guards/SignsInWithCredentialsTest.php`
 - `tests/Feature/Sessions/RevocationScopeTest.php` `testATenantsScopeHoldsTheSessionsActingInIt`
 - `tests/Feature/Sessions/TenantPolicyChangesTest.php`, `tests/Integration/Sessions/TenantPolicyChangesTest.php` (the
   second pass after the commit; every session locked before the first proof read)
