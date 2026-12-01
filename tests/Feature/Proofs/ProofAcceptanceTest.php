@@ -162,6 +162,56 @@ final class ProofAcceptanceTest extends TestCase
     }
 
     /**
+     * Rows of `[kind, purpose]` a step-up takes.
+     *
+     * @return iterable<string, array{0: \SineMacula\Laravel\Authentication\Proofs\Enums\ProofKind, 1: \SineMacula\Laravel\Authentication\Proofs\Enums\Purpose}>
+     */
+    public static function provideStepUpProofs(): iterable
+    {
+        yield 'a further factor for the step-up' => [ProofKind::ADDITIONAL_FACTOR, Purpose::STEP_UP];
+        yield 'a recovery code for the step-up' => [ProofKind::RECOVERY_CODE, Purpose::STEP_UP];
+        yield 'the factor confirming an enrolment' => [ProofKind::ADDITIONAL_FACTOR, Purpose::ENROLLMENT];
+    }
+
+    /**
+     * A step-up takes a further factor made for it or confirming an enrolment.
+     *
+     * @param  \SineMacula\Laravel\Authentication\Proofs\Enums\ProofKind  $kind
+     * @param  \SineMacula\Laravel\Authentication\Proofs\Enums\Purpose  $purpose
+     * @return void
+     */
+    #[DataProvider('provideStepUpProofs')]
+    public function testAStepUpTakesAProofMadeForItOrAnEnrolment(ProofKind $kind, Purpose $purpose): void
+    {
+        self::assertNull(self::stepUp($kind, $purpose));
+    }
+
+    /**
+     * Rows of `[kind, purpose]` a step-up refuses.
+     *
+     * @return iterable<string, array{0: \SineMacula\Laravel\Authentication\Proofs\Enums\ProofKind, 1: \SineMacula\Laravel\Authentication\Proofs\Enums\Purpose}>
+     */
+    public static function provideRefusedStepUpProofs(): iterable
+    {
+        yield 'a recovery code for an enrolment' => [ProofKind::RECOVERY_CODE, Purpose::ENROLLMENT];
+        yield 'a further factor for a sign-in' => [ProofKind::ADDITIONAL_FACTOR, Purpose::SIGN_IN];
+        yield 'a further factor for a reauthentication' => [ProofKind::ADDITIONAL_FACTOR, Purpose::REAUTHENTICATE];
+    }
+
+    /**
+     * A step-up refuses a proof made for another purpose as invalid.
+     *
+     * @param  \SineMacula\Laravel\Authentication\Proofs\Enums\ProofKind  $kind
+     * @param  \SineMacula\Laravel\Authentication\Proofs\Enums\Purpose  $purpose
+     * @return void
+     */
+    #[DataProvider('provideRefusedStepUpProofs')]
+    public function testAStepUpRefusesAProofMadeForAnotherPurpose(ProofKind $kind, Purpose $purpose): void
+    {
+        self::assertSame(FailureReason::PROOF_INVALID, self::stepUp($kind, $purpose));
+    }
+
+    /**
      * The identity a refused proof was made by.
      *
      * @param  mixed  $who
@@ -179,6 +229,23 @@ final class ProofAcceptanceTest extends TestCase
         self::assertInstanceOf(Identity::class, $made);
 
         return $made;
+    }
+
+    /**
+     * Why a step-up refuses a proof of the kind and purpose, made in its
+     * window, or `null` when it takes it.
+     *
+     * @param  \SineMacula\Laravel\Authentication\Proofs\Enums\ProofKind  $kind
+     * @param  \SineMacula\Laravel\Authentication\Proofs\Enums\Purpose  $purpose
+     * @return ?\SineMacula\Laravel\Authentication\Events\Enums\FailureReason
+     */
+    private static function stepUp(ProofKind $kind, Purpose $purpose): ?FailureReason
+    {
+        $identity = self::identity();
+        $since    = CarbonImmutable::parse('2026-04-06 12:00:00');
+        $proof    = self::adapterProof($identity, 'api', self::SESSION, $purpose, $kind, $since->addSeconds(30));
+
+        return ProofAcceptance::forSession($proof, self::pendingSession($identity), 'api', $since, $since->addMinute());
     }
 
     /**

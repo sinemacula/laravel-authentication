@@ -26,6 +26,6 @@ enum Purpose: string
     // A step-up on an active session
     case STEP_UP = 'step_up';
 
-    // The confirmation of a factor enrolled while a pending session waits
+    // A further factor's enrolment confirmed, on a pending or active session
     case ENROLLMENT = 'enrollment';
 }
