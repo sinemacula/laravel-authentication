@@ -89,25 +89,26 @@ session holds; the token's claims and every freshness answer are worked out from
   context class reference, the time it is for) is accepted only when the bound `Contracts\ExternalEvidencePolicy`'s
   `accepts()` accepts it for multifactor authentication or, failing that, an additional verification, then phishing
   resistance, then the lowest assurance level (AAL1: evidence credible for any level is accepted, and the level a
-  requirement asks for is `meets()`'s), each of any age and for no tenant, asked inside `WriteConnection::during()` for
-  the identity (`External\EvidenceAcceptance::evaluate()`). Acceptance is its own question, not the identity-level
-  requirement's: the policy accepts evidence credible to anyone it may later be judged for (the identity level, or any
-  tenant that trusts the connection), and `meets()` scopes each requirement, so a connection only one tenant trusts
-  still has its evidence accepted and meets only that tenant's requirement. The default, `InsufficientEvidence`, accepts
-  nothing, so by default no evidence is accepted. Accepted evidence is recorded with its proof (`proofs.evidence`, the
-  first factor's at sign-in and an `external_reauthentication`'s) and, at sign-in, the provenance's `accepted_evidence`,
-  dated no later than the time it was judged at (`EvidenceAcceptance::asOf()`), and the proof carries the acceptance as
-  its evaluation (multifactor when it was accepted for multifactor authentication, an additional verification when it
-  was accepted for one or for multifactor authentication, neither for phishing resistance or a level alone), which
-  `amr` and the authentication context's `mfa` read (see `authentication-context.md`). The proof reads back with no
-  evaluation (`SessionProofs`, `SignInProof::recorded()`), so a `RequirementCheck` never takes the application's
-  acceptance of evidence of any age for a tenant's multifactor proof; only the evidence beside it, which the evidence
-  policy judges, says what it is worth. Evidence that is not accepted is recorded nowhere and counts for nothing; there
-  is no partial acceptance. A result's evidence is never dated after the provider's time the result gives
-  (`ExternalResult` refuses it): the provider's time times the proof, the evidence's own time is what its acceptance and
-  any requirement judged on it age. Evidence that is not valid UTF-8, or whose stored JSON (every character outside
-  ASCII escaped, up to twelve bytes for one) would exceed `ExternalEvidence::STORED_MAX_BYTES` (65,535, a MySQL `TEXT`
-  column), is refused when it is built, so evidence once accepted is always written.
+  requirement asks for is `meets()`'s), then an unrestricted authentication, each of any age and for no tenant, asked
+  inside `WriteConnection::during()` for the identity (`External\EvidenceAcceptance::evaluate()`). Acceptance is its own
+  question, not the identity-level requirement's: the policy accepts evidence credible to anyone it may later be judged
+  for (the identity level, or any tenant that trusts the connection), and `meets()` scopes each requirement, so a
+  connection only one tenant trusts still has its evidence accepted and meets only that tenant's requirement. The
+  default, `InsufficientEvidence`, accepts nothing, so by default no evidence is accepted. Accepted evidence is recorded
+  with its proof (`proofs.evidence`, the first factor's at sign-in and an `external_reauthentication`'s) and, at
+  sign-in, the provenance's `accepted_evidence`, dated no later than the time it was judged at
+  (`EvidenceAcceptance::asOf()`), and the proof carries the acceptance as its evaluation (multifactor when it was
+  accepted for multifactor authentication, an additional verification when it was accepted for one or for multifactor
+  authentication, neither for phishing resistance, a level or an unrestricted authentication alone), which `amr` and the
+  authentication context's `mfa` read (see `authentication-context.md`). The proof reads back with no evaluation
+  (`SessionProofs`, `SignInProof::recorded()`), so a `RequirementCheck` never takes the application's acceptance of
+  evidence of any age for a tenant's multifactor proof; only the evidence beside it, which the evidence policy judges,
+  says what it is worth. Evidence that is not accepted is recorded nowhere and counts for nothing; there is no partial
+  acceptance. A result's evidence is never dated after the provider's time the result gives (`ExternalResult` refuses
+  it): the provider's time times the proof, the evidence's own time is what its acceptance and any requirement judged on
+  it age. Evidence that is not valid UTF-8, or whose stored JSON (every character outside ASCII escaped, up to twelve
+  bytes for one) would exceed `ExternalEvidence::STORED_MAX_BYTES` (65,535, a MySQL `TEXT` column), is refused when it
+  is built, so evidence once accepted is always written.
 - Freshness takes no provider's evidence: a proof that carries accepted evidence never meets a freshness requirement
   that asks for multifactor authentication (`SessionProofs::newestMeeting()`), since the evidence was accepted as of any
   age and the proof is timed at the provider's time, not the evidence's. It still meets one that does not, on its time.

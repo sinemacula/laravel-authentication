@@ -96,10 +96,28 @@ final class EvidenceAcceptanceTest extends TestCase
         self::assertNull($level->asked[3]['requirement']->minimumLevel->maxAgeSeconds);
         self::assertTrue($level->asked[3]['pinned']);
 
+        $unrestricted = $this->bind([RequirementKind::UNRESTRICTED]);
+
+        self::assertEquals(new Evaluation(true, false, false), EvidenceAcceptance::evaluate($evidence, $subject));
+        $kinds = array_map(static fn (array $asked): array => $asked['requirement']->kinds(), $unrestricted->asked);
+
+        self::assertSame(
+            [
+                [RequirementKind::MULTIFACTOR],
+                [RequirementKind::ADDITIONAL_VERIFICATION],
+                [RequirementKind::PHISHING_RESISTANCE],
+                [RequirementKind::MINIMUM_LEVEL],
+                [RequirementKind::UNRESTRICTED],
+            ],
+            $kinds,
+        );
+        self::assertNull($unrestricted->asked[4]['requirement']->unrestricted?->maxAgeSeconds);
+        self::assertTrue($unrestricted->asked[4]['pinned']);
+
         $none = $this->bind([]);
 
         self::assertNull(EvidenceAcceptance::evaluate($evidence, $subject));
-        self::assertSame([true, true, true, true], array_column($none->asked, 'accepting'));
+        self::assertSame([true, true, true, true, true], array_column($none->asked, 'accepting'));
     }
 
     /**

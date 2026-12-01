@@ -276,13 +276,13 @@ The package asks it in two places, inside `WriteConnection::during()` for the id
 
 - When a sign-in or reauthentication at a provider brings evidence, it asks `accepts()` whether the evidence is credible
   for multifactor authentication and, if not, an additional verification, then phishing resistance, then the lowest
-  assurance level (AAL1, so evidence credible for any level is accepted and `meets()` judges the level), each of any age
-  and for no tenant. Evidence accepted for any of them is accepted: it is recorded with the proof (and, at sign-in, with
-  the session's provenance), the proof's evaluation is accepted, and multifactor when it was accepted for multifactor
-  authentication, so `amr` gains `mfa` in every token of the session (the claims say how the session authenticated, not
-  what a tenant accepts). Evidence accepted for none is not recorded and counts for nothing; a reauthentication at the
-  provider then renews `auth_time` and nothing else. Accept evidence from a connection that only one tenant trusts:
-  `meets()` keeps it to that tenant.
+  assurance level (AAL1, so evidence credible for any level is accepted and `meets()` judges the level), then an
+  unrestricted authentication, each of any age and for no tenant. Evidence accepted for any of them is accepted: it is
+  recorded with the proof (and, at sign-in, with the session's provenance), the proof's evaluation is accepted, and
+  multifactor when it was accepted for multifactor authentication, so `amr` gains `mfa` in every token of the session
+  (the claims say how the session authenticated, not what a tenant accepts). Evidence accepted for none is not recorded
+  and counts for nothing; a reauthentication at the provider then renews `auth_time` and nothing else. Accept evidence
+  from a connection that only one tenant trusts: `meets()` keeps it to that tenant.
 - When the identity-level requirement or a tenant's is judged on a session an external provider established that holds
   accepted evidence, it asks `meets()` whether any of that evidence meets the whole requirement, the newest by its own
   time first and no further once one does, so newer evidence accepted for less never hides older evidence that still
@@ -838,9 +838,9 @@ the cases rather than copying the names; contributed keys are not in it.
 
 `mfa` and `multifactor` answer different questions: `mfa` is "MFA present" (an additional verification was accepted),
 `multifactor` is whether multifactor authentication was reported. Evidence the evidence contract accepted only for
-phishing resistance or a minimum level is neither, and is recorded on its proof as such
-(`Proofs\Evaluation::$additionalVerification`); an adapter's further factor is always an additional verification and
-its recovery code never is, whatever its evaluation says, and each is recorded on its proof so.
+phishing resistance, a minimum level or an unrestricted authentication is neither, and is recorded on its proof as such
+(`Proofs\Evaluation::$additionalVerification`); an adapter's further factor is always an additional verification and its
+recovery code never is, whatever its evaluation says, and each is recorded on its proof so.
 
 A sibling package or the application adds keys under a namespace of its own: implement
 `Contracts\AuthenticationContextContributor` and register it in a service provider's `boot()`:

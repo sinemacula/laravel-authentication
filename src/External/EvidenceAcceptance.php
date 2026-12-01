@@ -55,6 +55,7 @@ final class EvidenceAcceptance
             [new Requirement(additionalVerification: new RequirementPart), new Evaluation(true, false, true)],
             [new Requirement(phishingResistance: new RequirementPart), new Evaluation(true, false, false)],
             [new Requirement(minimumLevel: new LevelRequirement(AssuranceLevel::AAL1)), new Evaluation(true, false, false)],
+            [new Requirement(unrestricted: new RequirementPart), new Evaluation(true, false, false)],
         ];
 
         foreach ($answers as [$requirement, $evaluation]) {
