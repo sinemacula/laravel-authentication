@@ -23,8 +23,8 @@ final class RelyingPartyTest extends TestCase
 {
     /** @var string The message for origins that are not exact secure origins on the id. */
     private const string ORIGINS_MESSAGE = 'Passkey relying party `origins` for guard [web] must be a non-empty list of exact lower-case origins, each'
-        . ' `https://host[:port]` (or `http://localhost[:port]`) on the relying party id or a subdomain of it:'
-        . ' set `authentication.passkeys.relying_party.origins` or the guard\'s `passkeys.origins` override.';
+        . ' `https://host[:port]` (or `http://localhost[:port]`) on the relying party id or a subdomain of it, or'
+        . ' `android:apk-key-hash:<hash>`: set `authentication.passkeys.relying_party.origins` or the guard\'s `passkeys.origins` override.';
 
     /**
      * The package's relying party applies to a guard that sets none.
@@ -70,6 +70,7 @@ final class RelyingPartyTest extends TestCase
             'localhost over http'         => ['localhost', ['http://localhost', 'http://localhost:8000', 'https://localhost']],
             'a single-label host'         => ['intranet', ['https://intranet']],
             'labels with digits, hyphens' => ['my-app2.example.test', ['https://my-app2.example.test']],
+            'an Android app'              => ['example.test', ['https://example.test', 'android:apk-key-hash:' . str_repeat('aZ09-_', 7) . 'Q']],
         ];
     }
 
@@ -244,6 +245,12 @@ final class RelyingPartyTest extends TestCase
             'a port with a leading zero'    => [['https://example.test:0443']],
             'an empty port'                 => [['https://example.test:']],
             'one bad among good'            => [['https://example.test', 'https://evil.test']],
+            'an app hash too short'         => [['android:apk-key-hash:' . str_repeat('a', 42)]],
+            'an app hash too long'          => [['android:apk-key-hash:' . str_repeat('a', 44)]],
+            'a padded app hash'             => [['android:apk-key-hash:' . str_repeat('a', 42) . '=']],
+            'an app hash in plain base64'   => [['android:apk-key-hash:' . str_repeat('a', 42) . '+']],
+            'an app hash, upper case'       => [['ANDROID:APK-KEY-HASH:' . str_repeat('a', 43)]],
+            'another app facet'             => [['ios:bundle-id:' . str_repeat('a', 43)]],
         ];
     }
 

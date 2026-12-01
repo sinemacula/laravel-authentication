@@ -11,11 +11,12 @@ package's.
 ## Invariants
 
 - A guard's relying party (`Passkeys\RelyingParty`) is its `passkeys` block over
-  `authentication.passkeys.relying_party`, a key present at guard level winning: `id` a lower-case host name that is
-  not an IP address, `name` non-empty (by default `app.name`), `origins` a non-empty list of exact origins, each
-  `https://host[:port]` or `http://localhost[:port]`, whose host is the id or a subdomain of it. Anything else, or an
-  unknown key, fails closed with an `InvalidArgumentException` naming the guard and the key, on every call (nothing is
-  cached). The public suffix list is not consulted: the application must not name a public suffix.
+  `authentication.passkeys.relying_party`, a key present at guard level winning: `id` a lower-case host name that is not
+  an IP address, `name` non-empty (by default `app.name`), `origins` a non-empty list of exact origins, each
+  `https://host[:port]` or `http://localhost[:port]`, whose host is the id or a subdomain of it, or an Android app's
+  `android:apk-key-hash:<hash>` (the base64url SHA-256 of its signing certificate, matched exactly). Anything else, or
+  an unknown key, fails closed with an `InvalidArgumentException` naming the guard and the key, on every call (nothing
+  is cached). The public suffix list is not consulted: the application must not name a public suffix.
 - Every passkey records the relying party id it was registered for, and a guard reads, uses, lists and removes only the
   passkeys of its own id. A passkey is found by the SHA-256 hex digest of its raw credential id (unique across all
   relying parties), since an id of up to 1023 bytes is longer than an index can hold; the id itself is kept in full.
