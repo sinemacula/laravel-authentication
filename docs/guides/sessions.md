@@ -1547,12 +1547,13 @@ to the route's declaration. A controller that read `Auth::caller()` as `null` an
 a refused credential is reported once. An action that is not a pending action is an `InvalidArgumentException`. Each
 makes a guard it names the default for the request, as `auth:<guard>` does, and records the declaration, nothing else:
 the credential is never inferred from what a request carries, so a refresh cookie that rides on every request does not
-turn a read route into one a refresh token authenticates. The package orders both before `SubstituteBindings` in the
-HTTP kernel's middleware priority once the kernel is resolved, so the declaration is in place before any route parameter
-is bound however a route lists them, also when the application sets the whole list with `withMiddleware()`'s
-`priority()`, as long as that list holds `SubstituteBindings`; one that replaces the list later must put
-`SineMacula\Laravel\Authentication\Http\Middleware\UseRefreshCredential` and `UsePendingCredential` before
-`SubstituteBindings` itself.
+turn a read route into one a refresh token authenticates. The package orders both before whichever of
+`AuthenticatesRequests` and `SubstituteBindings` comes first in the HTTP kernel's middleware priority once the kernel is
+resolved, so however a route lists them the declaration is in place before `auth`, any route parameter binding and any
+middleware ordered after authentication (with Laravel's default list, before throttling too). This holds also when the
+application sets the whole list with `withMiddleware()`'s `priority()`, as long as that list holds either; one that
+replaces the list later must put `SineMacula\Laravel\Authentication\Http\Middleware\UseRefreshCredential` and
+`UsePendingCredential` before them itself.
 
 The caller is read only when it is asked for, and once per request for a guard and a credential, so asking twice proves
 a refresh credential once. The access credential's caller is read again once its guard signs in, signs out or switches;

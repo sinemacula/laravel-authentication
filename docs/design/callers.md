@@ -16,8 +16,10 @@ uses for the caller's own instance, are the application's: the package binds no 
   record the declaration on the request (`Callers\DeclaredCredential`, which validates the action; a second, different
   declaration is a `LogicException`) and make a named guard the default, nothing else. The credential is never inferred
   from what a request carries, so a refresh cookie that rides on every request cannot turn a read route into one a
-  refresh token authenticates. The provider orders both before `SubstituteBindings` in the kernel's middleware priority
-  once the kernel is resolved, so the declaration is in place before any parameter binds.
+  refresh token authenticates. The provider orders both before whichever of `AuthenticatesRequests` and
+  `SubstituteBindings` comes first in the kernel's middleware priority once the kernel is resolved, so the declaration
+  is in place before authentication, any parameter binding and any middleware another package orders after
+  authentication.
 - `Auth::caller()` (`AuthManager::caller()`, `Callers\CallerCredentials`) reads the request being served, as the guards
   do, only when it is asked, and at most once per request for a guard, a credential and an action: the caller is kept
   in one request attribute under that key, so asking again reads the credential once, a guard changed later in the
@@ -87,8 +89,8 @@ uses for the caller's own instance, are the application's: the package binds no 
 
 - No caller (a guest, a refused refresh or pending credential) is `null`; the application decides what that answers,
   and an `AuthenticationException` on a package guard is a JSON `401`.
-- An application that replaces the kernel's priority list after it is resolved, or one without `SubstituteBindings` in
-  it, must order the credential middleware before `SubstituteBindings` itself.
+- An application that replaces the kernel's priority list after it is resolved, or one with neither
+  `AuthenticatesRequests` nor `SubstituteBindings` in it, must order the credential middleware itself.
 - A route on a guard that is not one of the package's is a `LogicException`; an unknown pending action is an
   `InvalidArgumentException`; a malformed `session.pending_credential_field` is an `InvalidArgumentException`, which
   `authentication:check` reports.
