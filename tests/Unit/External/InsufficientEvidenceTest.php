@@ -44,6 +44,9 @@ final class InsufficientEvidenceTest extends TestCase
 
         self::assertEquals(new RequirementEvaluation([RequirementKind::ADDITIONAL_VERIFICATION]), $policy->meets($evidence, new Requirement(new RequirementPart), $subject));
         self::assertEquals(new RequirementEvaluation([RequirementKind::ADDITIONAL_VERIFICATION, RequirementKind::MULTIFACTOR]), $policy->meets($evidence, $either, $subject));
+        $unrestricted = new Requirement(unrestricted: new RequirementPart(300));
+
+        self::assertEquals(new RequirementEvaluation([RequirementKind::UNRESTRICTED]), $policy->meets($evidence, $unrestricted, $subject));
     }
 
     /**

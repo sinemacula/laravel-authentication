@@ -273,7 +273,15 @@ final readonly class ConfiguredFreshness implements FreshnessPolicy
      */
     private static function assertAgeBounded(Requirement $requirement): void
     {
-        foreach ([$requirement->additionalVerification, $requirement->multifactor, $requirement->minimumLevel, $requirement->phishingResistance] as $part) {
+        $parts = [
+            $requirement->additionalVerification,
+            $requirement->multifactor,
+            $requirement->minimumLevel,
+            $requirement->phishingResistance,
+            $requirement->unrestricted,
+        ];
+
+        foreach ($parts as $part) {
             if ($part !== null && ($part->maxAgeSeconds === null || $part->maxAgeSeconds > FreshnessRequirement::MAX_AGE_SECONDS)) {
                 $message = sprintf('Each part of a requirement judged for freshness must give a maximum age from 1 to %d seconds.', FreshnessRequirement::MAX_AGE_SECONDS);
 

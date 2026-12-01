@@ -36,7 +36,15 @@ final class AgeingRequirementCheck implements RequirementCheck
     {
         $maxAge = null;
 
-        foreach ([$requirement->additionalVerification, $requirement->multifactor, $requirement->minimumLevel, $requirement->phishingResistance] as $part) {
+        $parts = [
+            $requirement->additionalVerification,
+            $requirement->multifactor,
+            $requirement->minimumLevel,
+            $requirement->phishingResistance,
+            $requirement->unrestricted,
+        ];
+
+        foreach ($parts as $part) {
             $maxAge = RequirementPart::shorter($maxAge, $part?->maxAgeSeconds);
         }
 

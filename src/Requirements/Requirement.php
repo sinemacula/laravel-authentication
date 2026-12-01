@@ -24,6 +24,7 @@ final readonly class Requirement
      * @param  ?\SineMacula\Laravel\Authentication\Requirements\RequirementPart  $multifactor
      * @param  ?\SineMacula\Laravel\Authentication\Requirements\LevelRequirement  $minimumLevel
      * @param  ?\SineMacula\Laravel\Authentication\Requirements\RequirementPart  $phishingResistance
+     * @param  ?\SineMacula\Laravel\Authentication\Requirements\RequirementPart  $unrestricted
      */
     public function __construct(
 
@@ -38,6 +39,9 @@ final readonly class Requirement
 
         /** A phishing-resistant authenticator, if one is required. */
         public ?RequirementPart $phishingResistance = null,
+
+        /** An authentication relying on no restricted authenticator, which must meet every other part, if one is required. */
+        public ?RequirementPart $unrestricted = null,
     ) {}
 
     /**
@@ -58,6 +62,7 @@ final readonly class Requirement
                 self::stricterPart($strictest->multifactor, $requirement->multifactor),
                 self::stricterLevel($strictest->minimumLevel, $requirement->minimumLevel),
                 self::stricterPart($strictest->phishingResistance, $requirement->phishingResistance),
+                self::stricterPart($strictest->unrestricted, $requirement->unrestricted),
             );
         }
 
@@ -86,6 +91,7 @@ final readonly class Requirement
             RequirementKind::MULTIFACTOR->value             => $this->multifactor,
             RequirementKind::MINIMUM_LEVEL->value           => $this->minimumLevel,
             RequirementKind::PHISHING_RESISTANCE->value     => $this->phishingResistance,
+            RequirementKind::UNRESTRICTED->value            => $this->unrestricted,
         ];
 
         return array_map(RequirementKind::from(...), array_keys(array_filter($parts, static fn (?object $part): bool => $part !== null)));
