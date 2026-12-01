@@ -10,6 +10,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use SineMacula\Laravel\Authentication\Events\PasskeyRemoved;
@@ -112,6 +113,25 @@ final class PasskeyCredentialsTest extends TestCase
         self::assertTrue(PasskeyCredentials::isRegistered('another credential'));
         self::assertFalse(PasskeyCredentials::insert(PasskeyCredentials::draft($this->rp(), $this->seedIdentity('alan@example.test'), $record, null, $this->now)));
         self::assertSame(2, Passkey::query()->count());
+    }
+
+    /**
+     * A drafted passkey sets every column, so it reads as a stored one even
+     * under strict models.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testADraftSetsEveryColumn(): void
+    {
+        $this->registerPasskey($this->seedIdentity());
+
+        $record = PasskeyCredentials::record(Passkey::query()->sole());
+        $draft  = PasskeyCredentials::draft($this->rp(), $this->seedIdentity('grace@example.test'), $record, null, $this->now);
+        $table  = Schema::getColumnListing($draft->getTable());
+
+        self::assertEqualsCanonicalizing($table, array_keys($draft->getAttributes()));
     }
 
     /**

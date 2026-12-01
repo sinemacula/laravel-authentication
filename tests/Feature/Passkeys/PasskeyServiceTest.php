@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Config\Repository as ConfigRepository;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Events\Dispatcher;
 use Illuminate\Foundation\Application;
@@ -264,6 +265,30 @@ final class PasskeyServiceTest extends TestCase
         self::assertSame([$passkey->id, (string) $identity->id], [$event->context->credentialId, $event->context->identityId]);
         EventContextAssertions::assertIdentity($identity, $event->context);
         self::assertSame([self::CLIENT_IP, self::CLIENT_AGENT], [$event->context->client->ip, $event->context->client->userAgent]);
+    }
+
+    /**
+     * A registration hands back the passkey's summary under strict models.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testARegistrationSummarisesThePasskeyUnderStrictModels(): void
+    {
+        $identity = $this->seedIdentity();
+        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+
+        Model::preventAccessingMissingAttributes();
+
+        try {
+            $result = Auth::passkeys('api')->register($identity, $options->challengeId, $this->authenticator()->create($options->options), self::requestClient());
+        } finally {
+            Model::preventAccessingMissingAttributes(false);
+        }
+
+        self::assertTrue($result->isRegistered());
+        self::assertNull($result->passkey?->lastUsedAt);
     }
 
     /**
