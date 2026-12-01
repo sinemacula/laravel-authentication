@@ -18,6 +18,7 @@ use Illuminate\Console\Application as ConsoleApplication;
 use Illuminate\Console\Events\CommandFinished;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Auth\Guard;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\DatabaseTransactionsManager;
@@ -1354,8 +1355,8 @@ final class AuthenticationServiceProviderTest extends TestCase
     }
 
     /**
-     * The credential middleware are aliased and ordered before
-     * `SubstituteBindings`, with `authentication.no-store` first.
+     * The credential middleware are aliased and ordered before authentication,
+     * with `authentication.no-store` first.
      *
      * @return void
      */
@@ -1373,16 +1374,38 @@ final class AuthenticationServiceProviderTest extends TestCase
 
             self::assertSame(NoStore::class, $priority[0] ?? null);
 
-            $bindings = array_search(SubstituteBindings::class, $priority, true);
-            $refresh  = array_search(UseRefreshCredential::class, $priority, true);
-            $pending  = array_search(UsePendingCredential::class, $priority, true);
+            $authenticates = array_search(AuthenticatesRequests::class, $priority, true);
+            $refresh       = array_search(UseRefreshCredential::class, $priority, true);
+            $pending       = array_search(UsePendingCredential::class, $priority, true);
 
-            self::assertIsInt($bindings);
+            self::assertIsInt($authenticates);
             self::assertIsInt($refresh);
             self::assertIsInt($pending);
-            self::assertLessThan($bindings, $refresh);
-            self::assertLessThan($bindings, $pending);
+            self::assertLessThan($authenticates, $refresh);
+            self::assertLessThan($authenticates, $pending);
         }
+    }
+
+    /**
+     * Without authentication in the priority, the credential middleware are
+     * ordered before `SubstituteBindings`.
+     *
+     * @return void
+     */
+    public function testTheCredentialMiddlewareFallBackToBeforeTheBindings(): void
+    {
+        app()->forgetInstance(HttpKernel::class);
+        app()->extend(HttpKernel::class, static function (HttpKernel $kernel): HttpKernel {
+
+            assert($kernel instanceof Kernel);
+
+            return $kernel->setMiddlewarePriority([SubstituteBindings::class]);
+        });
+
+        $kernel = app(HttpKernel::class);
+
+        self::assertInstanceOf(Kernel::class, $kernel);
+        self::assertSame([NoStore::class, UseRefreshCredential::class, UsePendingCredential::class, SubstituteBindings::class], $kernel->getMiddlewarePriority());
     }
 
     /**
