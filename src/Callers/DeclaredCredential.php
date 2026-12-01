@@ -15,7 +15,7 @@ use SineMacula\Laravel\Authentication\Sessions\Enums\PendingAction;
  * @author      Ben Carey <bdmc@sinemacula.co.uk>
  * @copyright   2026 Sine Macula Limited
  *
- * @internal
+ * @api
  */
 final readonly class DeclaredCredential
 {
@@ -45,6 +45,8 @@ final readonly class DeclaredCredential
      * The access credential of the default guard.
      *
      * @return self
+     *
+     * @internal
      */
     public static function access(): self
     {
@@ -56,6 +58,8 @@ final readonly class DeclaredCredential
      *
      * @param  ?string  $guard
      * @return self
+     *
+     * @internal
      */
     public static function refresh(?string $guard): self
     {
@@ -71,6 +75,8 @@ final readonly class DeclaredCredential
      * @return self
      *
      * @throws \InvalidArgumentException
+     *
+     * @internal
      */
     public static function pending(string $action, ?string $guard): self
     {
@@ -107,6 +113,8 @@ final readonly class DeclaredCredential
      * @return void
      *
      * @throws \LogicException
+     *
+     * @internal
      */
     public function declareOn(Request $request): void
     {

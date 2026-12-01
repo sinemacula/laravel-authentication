@@ -14,7 +14,9 @@ uses for the caller's own instance, are the application's: the package binds no 
   it declares the refresh credential (`authentication.refresh[:<guard>]`, `UseRefreshCredential`) or the pending
   credential for a pending action (`authentication.pending:<action>[,<guard>]`, `UsePendingCredential`). The middleware
   record the declaration on the request (`Callers\DeclaredCredential`, which validates the action; a second, different
-  declaration is a `LogicException`) and make a named guard the default, nothing else. The credential is never inferred
+  declaration is a `LogicException`) and make a named guard the default, nothing else. `DeclaredCredential::of()` and
+  its properties are public, so code of the application's or another package's follows the same declaration; only the
+  middleware make one. The credential is never inferred
   from what a request carries, so a refresh cookie that rides on every request cannot turn a read route into one a
   refresh token authenticates. The provider orders both before `SubstituteBindings` in the kernel's middleware priority
   once the kernel is resolved, so the declaration is in place before any parameter binds.
