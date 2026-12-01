@@ -263,11 +263,12 @@ Route::middleware('auth:api')->post('/step-up', function (Request $request) {
 });
 ```
 
-The proof must be an `additional_factor` or a `recovery_code`, made for `Purpose::STEP_UP`, accepted by its adapter's
-`Evaluation`, and made no later than now and no earlier than the session started (`proof_invalid` otherwise); its
-`ProofBinding` must name the session's owner, this guard and the session's key (`proof_binding_mismatch`). The session
-is read again and locked while the proof is recorded, so it must still be one of the guard's live, active sessions of a
-person (`session_unknown`, `session_guard_mismatch`, `session_revoked`, `session_pending`, `session_expired`,
+The proof must be an `additional_factor` or a `recovery_code`, made for `Purpose::STEP_UP` (or `Purpose::ENROLLMENT` for
+an `additional_factor`: the factor confirming its own enrolment on the session), accepted by its adapter's `Evaluation`,
+and made no later than now and no earlier than the session started (`proof_invalid` otherwise); its `ProofBinding` must
+name the session's owner, this guard and the session's key (`proof_binding_mismatch`). The session is read again and
+locked while the proof is recorded, so it must still be one of the guard's live, active sessions of a person
+(`session_unknown`, `session_guard_mismatch`, `session_revoked`, `session_pending`, `session_expired`,
 `machine_identity`), and it is admitted again as a refresh admits it (its owner, principal and tenant active, the method
 still allowed, the principal still eligible). A revocation that commits first refuses the step-up; one that commits
 after ends the new token at its next request, as it ends every access token of the session.
@@ -1547,12 +1548,13 @@ to the route's declaration. A controller that read `Auth::caller()` as `null` an
 a refused credential is reported once. An action that is not a pending action is an `InvalidArgumentException`. Each
 makes a guard it names the default for the request, as `auth:<guard>` does, and records the declaration, nothing else:
 the credential is never inferred from what a request carries, so a refresh cookie that rides on every request does not
-turn a read route into one a refresh token authenticates. The package orders both before `SubstituteBindings` in the
-HTTP kernel's middleware priority once the kernel is resolved, so the declaration is in place before any route parameter
-is bound however a route lists them, also when the application sets the whole list with `withMiddleware()`'s
-`priority()`, as long as that list holds `SubstituteBindings`; one that replaces the list later must put
-`SineMacula\Laravel\Authentication\Http\Middleware\UseRefreshCredential` and `UsePendingCredential` before
-`SubstituteBindings` itself.
+turn a read route into one a refresh token authenticates. The package orders both before whichever of
+`AuthenticatesRequests` and `SubstituteBindings` comes first in the HTTP kernel's middleware priority once the kernel is
+resolved, so however a route lists them the declaration is in place before `auth`, any route parameter binding and any
+middleware ordered after authentication (with Laravel's default list, before throttling too). This holds also when the
+application sets the whole list with `withMiddleware()`'s `priority()`, as long as that list holds either; one that
+replaces the list later must put `SineMacula\Laravel\Authentication\Http\Middleware\UseRefreshCredential` and
+`UsePendingCredential` before them itself.
 
 Code of your own that must follow the route's declaration, such as a middleware or a route binding that finds a pending
 session, reads it with `DeclaredCredential::of($request)` (`SineMacula\Laravel\Authentication\Callers`): its
