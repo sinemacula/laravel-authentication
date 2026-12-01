@@ -1555,6 +1555,14 @@ application sets the whole list with `withMiddleware()`'s `priority()`, as long 
 replaces the list later must put `SineMacula\Laravel\Authentication\Http\Middleware\UseRefreshCredential` and
 `UsePendingCredential` before them itself.
 
+Code of your own that must follow the route's declaration, such as a middleware or a route binding that finds a pending
+session, reads it with `DeclaredCredential::of($request)` (`SineMacula\Laravel\Authentication\Callers`): its
+`credential` (`CallerCredential::ACCESS` when the route declared none), its `guard` (`null` for the default guard) and,
+for a pending credential, its `action`. It is there once the declaring middleware has run, so a middleware of your own
+that reads it must run after `authentication.refresh` or `authentication.pending`. Read the caller itself with
+`Auth::caller()`, not by reading the credential again: a route that declares `authentication.pending` and has no caller
+answers a `401` with `throw new AuthenticationException(guards: [$declared->guard])`.
+
 The caller is read only when it is asked for, and once per request for a guard and a credential, so asking twice proves
 a refresh credential once. The access credential's caller is read again once its guard signs in, signs out or switches;
 a refresh or pending caller is kept for the request. The start of the next job a queue worker runs forgets them all. A
