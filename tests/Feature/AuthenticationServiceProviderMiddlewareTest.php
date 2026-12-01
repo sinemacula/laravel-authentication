@@ -39,7 +39,7 @@ final class AuthenticationServiceProviderMiddlewareTest extends TestCase
     private const array APPLICATION_PRIORITY = [AuthenticatesRequests::class, SubstituteBindings::class];
 
     /** @var list<class-string> The priority list once the package has ordered its middleware into it. */
-    private const array PACKAGE_PRIORITY = [NoStore::class, AuthenticatesRequests::class, UseRefreshCredential::class, UsePendingCredential::class, SubstituteBindings::class];
+    private const array PACKAGE_PRIORITY = [NoStore::class, UseRefreshCredential::class, UsePendingCredential::class, AuthenticatesRequests::class, SubstituteBindings::class];
 
     /**
      * Create the tables and a route that lists `auth` before the middleware.
@@ -72,7 +72,7 @@ final class AuthenticationServiceProviderMiddlewareTest extends TestCase
 
     /**
      * The middleware comes first in the kernel's and router's priority, once,
-     * and the credential middleware join just before `SubstituteBindings`.
+     * and the credential middleware join just before authentication.
      *
      * @return void
      */
