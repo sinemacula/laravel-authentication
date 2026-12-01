@@ -71,9 +71,9 @@ permission: a policy that reads the context is the application's.
   and `false` for a recovery code whatever the adapter reported, and as `Proofs\Evaluation::$additionalVerification` for
   an external proof, so a proof read back says what the context reads. `External\EvidenceAcceptance` sets it for each
   answer of the evidence contract: multifactor `(true, true, true)`, an additional verification `(true, false, true)`,
-  phishing resistance, the lowest level or an unrestricted authentication only `(true, false, false)`, so evidence
-  accepted only for a level never sets `mfa` or the step-up time. Nothing else reads the column: requirement judging,
-  freshness and the token claims ignore it.
+  phishing resistance or the lowest level only `(true, false, false)`, so evidence accepted only for a level never sets
+  `mfa` or the step-up time. Nothing else reads the column: requirement judging, freshness and the token claims ignore
+  it.
 - A contributor adds keys under a namespace of its own. It is registered in code, in a service provider's `boot()`
   (`Context\ContextContributors::register($namespace, $abstract)`), never in configuration, where a later merge could
   overwrite a namespace silently. A namespace is a lower-case letter and then up to 31 lower-case letters, digits or
