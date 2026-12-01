@@ -634,35 +634,37 @@ seam has a default that works alone.
   identity. Both are mandatory: no setting turns them off, and they are called synchronously, never through a listener
   (see [Sign-in factors](sessions.md#sign-in-factors)). The identity must live on the storage connection.
 - After an addition to an identity's factors made from an active session (a further factor's enrolment confirmed, a
-  passkey associated as a factor, or any other change that removes no factor), inside the same transaction and after
-  the same locks: `Auth::sessions()->factorChanged($identity, FactorChangeMade::FACTOR_CONFIRMED, $current)`, where
+  passkey associated as a factor, or any other change that removes no factor), inside the same transaction and after the
+  same locks: `Auth::sessions()->factorChanged($identity, FactorChangeMade::FACTOR_CONFIRMED, $current)`, where
   `$current` is `Auth::session()` once you have checked it is not `null` (a change made with no current session has
   nothing to judge and does not call it). `Factors\Enums\FactorChangeMade` has `FACTOR_CONFIRMED`,
   `PASSKEY_FACTOR_REGISTERED`, `FACTOR_REMOVED` and `OTHER`. It judges the current session again exactly as
-  `factorRemoved()` judges it, voiding no proof and touching no other session. A replacement removes the factor it
-  replaces, so it calls `factorRemoved()` for that factor, which voids its proofs and ends the other sessions. A new set
-  of recovery codes removes no factor, so it never goes through `factorRemoved()` (the session's proofs made with a
-  recovery code stay recorded and count), and goes through this call with `OTHER` only when your factor policy can
-  change with the codes. A removal needs nothing more than `factorRemoved()`, which has already judged the session:
-  `FACTOR_REMOVED` is only for a factor package that hands every change to this judgement once it is made, after
-  `factorRemoved()` and never in its place. There it judges a session the removal kept again at its own time, so it can
-  still return it to pending or revoke it (a maximum age lapsing between the two calls, say): hand the client the
-  credential of whichever result is pending, `FactorRemoval::$credential` or this call's. This call's
-  `Sessions\FactorChangeResult` says whether the session stayed `active`, returned to `pending` (carrying the pending
-  session and credential for the client), was `revoked` (`factor_changed`, or `factor_removed` for `FACTOR_REMOVED`) or
-  was `skipped` (no longer the session given, or no longer live and active). It locks the session's row after your
-  locks, writes its issuance guard before it reads the proofs, and runs as a savepoint of your transaction when that is
-  on the storage connection, so the return to pending commits or rolls back with the change; its events and the guard's
-  forgetting of the session follow the commit. It reads the proofs current, so whatever your transaction read before
-  the call, a step-up committed before it counts and a proof voided before it never does; on MySQL and MariaDB at
-  REPEATABLE READ those reads hold shared locks until you commit, so keep the transaction short, and at PostgreSQL's
-  REPEATABLE READ a change of the session's proofs committed after your snapshot fails the call to serialise. On a lock
-  wait timeout, a deadlock or a serialisation failure roll your whole transaction back and retry it whole (see [Issuance
-  order](sessions.md#issuance-order)). The identity's other sessions are not judged: only the current session's client
-  can receive a pending credential, and an added factor ends nothing, so they keep running as they were admitted; end
-  them yourself in the same transaction, before the call (`revokeSessions(..., except: $current)`), if they must meet
-  the new requirement: the call has read the current session's proofs under shared locks, and the package takes every
-  session row before any proof. The identity may live on any connection, since nothing of it is written.
+  `factorRemoved()` judges it, voiding no proof and touching no other session. For the confirming factor to count on the
+  session, hand its proof, made for `enrollment`, to `stepUp()` in the same transaction before this call, which would
+  otherwise judge the session without it. A replacement removes the factor it replaces, so it calls `factorRemoved()`
+  for that factor, which voids its proofs and ends the other sessions. A new set of recovery codes removes no factor, so
+  it never goes through `factorRemoved()` (the session's proofs made with a recovery code stay recorded and count), and
+  goes through this call with `OTHER` only when your factor policy can change with the codes. A removal needs nothing
+  more than `factorRemoved()`, which has already judged the session: `FACTOR_REMOVED` is only for a factor package that
+  hands every change to this judgement once it is made, after `factorRemoved()` and never in its place. There it judges
+  a session the removal kept again at its own time, so it can still return it to pending or revoke it (a maximum age
+  lapsing between the two calls, say): hand the client the credential of whichever result is pending,
+  `FactorRemoval::$credential` or this call's. This call's `Sessions\FactorChangeResult` says whether the session stayed
+  `active`, returned to `pending` (carrying the pending session and credential for the client), was `revoked`
+  (`factor_changed`, or `factor_removed` for `FACTOR_REMOVED`) or was `skipped` (no longer the session given, or no
+  longer live and active). It locks the session's row after your locks, writes its issuance guard before it reads the
+  proofs, and runs as a savepoint of your transaction when that is on the storage connection, so the return to pending
+  commits or rolls back with the change; its events and the guard's forgetting of the session follow the commit. It
+  reads the proofs current, so whatever your transaction read before the call, a step-up committed before it counts and
+  a proof voided before it never does; on MySQL and MariaDB at REPEATABLE READ those reads hold shared locks until you
+  commit, so keep the transaction short, and at PostgreSQL's REPEATABLE READ a change of the session's proofs committed
+  after your snapshot fails the call to serialise. On a lock wait timeout, a deadlock or a serialisation failure roll
+  your whole transaction back and retry it whole (see [Issuance order](sessions.md#issuance-order)). The identity's
+  other sessions are not judged: only the current session's client can receive a pending credential, and an added factor
+  ends nothing, so they keep running as they were admitted; end them yourself in the same transaction, before the call
+  (`revokeSessions(..., except: $current)`), if they must meet the new requirement: the call has read the current
+  session's proofs under shared locks, and the package takes every session row before any proof. The identity may live
+  on any connection, since nothing of it is written.
 - Passkeys verify as a factor through `Auth::passkeys()->factorOptions($identity, $binding, $credentialIds)` and
   `verifyFactor($identity, $binding, $challenge, $credential, $client)`, which count and report nothing: the factor's
   outcome is the factor package's to limit and report. The ceremony is bound to the `ProofBinding`'s session and purpose
