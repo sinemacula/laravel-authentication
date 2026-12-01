@@ -76,11 +76,11 @@ a pinned session records) must be one `TenantAccess` lets it act in and active (
 The password is rehashed when its stored hash no longer matches the hasher's algorithm or cost (unless Laravel's
 `hashing.rehash_on_login` is off). `attempt()` cannot leave a session pending, so the additional-factor policy must not
 ask for a further factor (`additional_factor_required`), and the active tenant's authentication policy, judged against
-the password, must ask for neither a connection (`sso_required`) nor a further factor (`additional_factor_required`). A
-successful attempt gives its slots back and fires `SignedIn` once the guard is bound; a failed one keeps them. Every
-failure fires Laravel's `Failed` and then `AuthenticationFailed` with a reason (see [Events](events.md#events)).
-`validate()` checks only the credentials and never rehashes, as with Laravel's own guards; neither does a bearer request
-or a refresh, which never see a password.
+the password, must ask for no connection (`sso_required`) or further factor (`additional_factor_required`), and must
+accept the password as the first factor (`first_factor_not_accepted`). A successful attempt gives its slots back and
+fires `SignedIn` once the guard is bound; a failed one keeps them. Every failure fires Laravel's `Failed` and then
+`AuthenticationFailed` with a reason (see [Events](events.md#events)). `validate()` checks only the credentials and
+never rehashes, as with Laravel's own guards; neither does a bearer request or a refresh, which never see a password.
 
 The pins are verified rather than trusted, because they often come from request input: the principal must be one the
 resolver returns for that identifier on the authenticated identity (same class, same identifier) and must belong to that
@@ -179,11 +179,12 @@ method (`method_not_allowed`, nothing counted); the identifier and the client's 
 (`rate_limited`, with the wait); then, inside the credential timebox, the method must verify the input and the identity
 must be admitted; a password is rehashed when its hash is outdated; and the sign-in follows the order [Pending
 sessions](#pending-sessions) sets out: the principals, the one selected or a choice, the identity-level factor policy,
-the selected principal's active tenant, and that tenant's authentication policy (`sso_required`, or a further factor
-owed). Failures are results, not exceptions: Laravel's `Failed` and then `AuthenticationFailed` report them, with the
-reason. A method name that is not registered (exactly: `Password` is not `password`), a method that refuses with a
-reason only the session service gives (see [Writing a sign-in method](#writing-a-sign-in-method)), a misconfigured model
-and database errors still throw. A sign-in whose session starts active gives its attempt slots back.
+the selected principal's active tenant, and that tenant's authentication policy (`sso_required`,
+`first_factor_not_accepted`, or a further factor owed). Failures are results, not exceptions: Laravel's `Failed` and
+then `AuthenticationFailed` report them, with the reason. A method name that is not registered (exactly: `Password` is
+not `password`), a method that refuses with a reason only the session service gives (see [Writing a sign-in
+method](#writing-a-sign-in-method)), a misconfigured model and database errors still throw. A sign-in whose session
+starts active gives its attempt slots back.
 
 `start($factor, $principal, $method, $context)` begins a session for an identity the application verified itself. The
 `FirstFactor` describes how: its identity is the one signed in, and its channel, observed properties and `amr` values
@@ -282,11 +283,12 @@ redeemed it through (`ExternalResult::$linkId`) fails as `link_mismatch` unless 
 so a link removed and made again since cannot take its place. From the linked identity on, the sign-in follows
 `start()`'s order under the method `external_provider`: reloaded, admitted, the principal the context names or the only
 one, or a choice, the factor policy, the tenant and its authentication policy (one requiring another connection refuses
-it as `sso_required`). No `Attempting` is dispatched, and no attempt limit or timebox applies. Nor is it held to a
-cookie application's same-site check, as `signIn()`, `start()`, `satisfy()` and `choose()` are: the provider's callback
-is a cross-site navigation by design, so the defence against signing a browser into another account is the adapter's: it
-must bind its `state` and nonce to the browser that began the flow, refuse a callback that does not match them, and
-redeem the handoff once, for that browser (see [Refresh token cookie](refreshing.md#refresh-token-cookie)).
+it as `sso_required`, and one that does not accept this provider's sign-in as `first_factor_not_accepted`). No
+`Attempting` is dispatched, and no attempt limit or timebox applies. Nor is it held to a cookie application's same-site
+check, as `signIn()`, `start()`, `satisfy()` and `choose()` are: the provider's callback is a cross-site navigation by
+design, so the defence against signing a browser into another account is the adapter's: it must bind its `state` and
+nonce to the browser that began the flow, refuse a callback that does not match them, and redeem the handoff once, for
+that browser (see [Refresh token cookie](refreshing.md#refresh-token-cookie)).
 
 The session's first proof is the provider's: the connection as an `external_provider` channel, the private `amr` value
 `urn:sinemacula:amr:external_provider` (RFC 8176 names none for it; the provider's own values are its package's to
@@ -920,8 +922,9 @@ application's `signIn()` or `start()` must come from a page of its own site, or 
 5. a selected principal's active tenant is admitted: `SignInContext::$tenant`, or the principal's own;
 6. that tenant's authentication policy is asked (see [Tenant authentication
    policies](sessions.md#tenant-authentication-policies)): one that requires a connection the sign-in was not
-   established through refuses it as `sso_required`, writing nothing, and one that requires a further factor the
-   sign-in lacks makes `mfa` outstanding.
+   established through refuses it as `sso_required`, and one that does not accept the sign-in's first factor as
+   `first_factor_not_accepted`, either writing nothing; one that requires a further factor the sign-in lacks makes `mfa`
+   outstanding.
 
 With nothing outstanding the session starts active, as above, recording the version of the tenant policy's answer.
 Otherwise it is written pending, with the first-factor proof and the provenance the active session will carry, and
@@ -1014,18 +1017,18 @@ session began waiting, and as `proof_binding_mismatch` when it names another ide
 Under the session's row lock, the session is checked again (the identity, the method still allowed, and the principal
 and tenant it records, if any), the proof is stored with its other proofs, and what it waits on is judged again, the
 tenant's authentication policy included (its further factor is met only as the bound `RequirementCheck` judges the
-stored proofs, and one that requires a connection refuses the call as `sso_required`, storing nothing): with nothing
-left it activates in place (the guard is bound, the pair issued, the credential consumed, `SessionCreated` and
-`SignedIn` reported and the slots given back on its first activation, `SessionActivated` reported on a later one), with
-the choice left it moves on to it (the result is pending again, with no new credential and the principals listed), and
-otherwise it stays pending. The access token's `amr` carries the proof's values, and `mfa` when its evaluation reports
-multifactor authentication. A refusal stores nothing and never revokes the session, which waits until its credential
-expires; every refusal reports `Failed` and `AuthenticationFailed`, and a credential that names nothing is
-`pending_invalid`. An activation's result carries the session and its pair as a sign-in's does, answered the same way
-(`access_token`, `expires_in`, `refresh_token`). The judgement reads the stored proofs current, after locking the
-session the sign-in proved, if it recorded one, so inside your own transaction take any session row you need before the
-call, and on a lock wait timeout, a deadlock or a serialisation failure roll back and retry the whole transaction (see
-[Issuance order](sessions.md#issuance-order)).
+stored proofs; one that requires a connection refuses the call as `sso_required`, and one that no longer accepts the
+session's first factor as `first_factor_not_accepted`, storing nothing): with nothing left it activates in place (the
+guard is bound, the pair issued, the credential consumed, `SessionCreated` and `SignedIn` reported and the slots given
+back on its first activation, `SessionActivated` reported on a later one), with the choice left it moves on to it (the
+result is pending again, with no new credential and the principals listed), and otherwise it stays pending. The access
+token's `amr` carries the proof's values, and `mfa` when its evaluation reports multifactor authentication. A refusal
+stores nothing and never revokes the session, which waits until its credential expires; every refusal reports `Failed`
+and `AuthenticationFailed`, and a credential that names nothing is `pending_invalid`. An activation's result carries the
+session and its pair as a sign-in's does, answered the same way (`access_token`, `expires_in`, `refresh_token`). The
+judgement reads the stored proofs current, after locking the session the sign-in proved, if it recorded one, so inside
+your own transaction take any session row you need before the call, and on a lock wait timeout, a deadlock or a
+serialisation failure roll back and retry the whole transaction (see [Issuance order](sessions.md#issuance-order)).
 
 ### Choosing a principal
 
@@ -1040,13 +1043,14 @@ $identifierType)`, and got by its id with `principal($identity, $principalId, $i
 to be active in (the principal's own unless one is given). Under the row lock the identity and method are checked again,
 the principal must be the identity's, resolved through the hinted path as the very one named (`principal_mismatch`), and
 allowed to use the application, and the tenant one it may act in and active. The chosen tenant's authentication policy
-is asked next: one that requires a connection refuses this principal as `sso_required`, leaving the session pending for
-another choice. The identity-level factor policy is then asked again: a further factor it or the tenant now asks for
-records the principal and tenant and leaves the session waiting for it, with the same credential; otherwise the session
-activates as the principal. A refused choice leaves the session pending for another; `pending_action_not_allowed` while
-a factor is outstanding. As with `satisfy()`, the judgement reads the session's proofs current after locking the session
-the sign-in proved, if any, and a lock wait timeout, a deadlock or a serialisation failure is for you to roll back and
-retry whole (see [Issuance order](sessions.md#issuance-order)).
+is asked next: one that requires a connection refuses this principal as `sso_required`, and one that does not accept the
+session's first factor as `first_factor_not_accepted`, leaving the session pending for another choice. The
+identity-level factor policy is then asked again: a further factor it or the tenant now asks for records the principal
+and tenant and leaves the session waiting for it, with the same credential; otherwise the session activates as the
+principal. A refused choice leaves the session pending for another; `pending_action_not_allowed` while a factor is
+outstanding. As with `satisfy()`, the judgement reads the session's proofs current after locking the session the sign-in
+proved, if any, and a lock wait timeout, a deadlock or a serialisation failure is for you to roll back and retry whole
+(see [Issuance order](sessions.md#issuance-order)).
 
 ### Discarding
 

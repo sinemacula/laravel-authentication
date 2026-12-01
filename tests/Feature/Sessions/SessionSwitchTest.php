@@ -78,6 +78,7 @@ use SineMacula\Laravel\Authentication\Tenancy\TenantPolicyContext;
 use SineMacula\Laravel\Authentication\Tenancy\TenantRequirement;
 use SineMacula\Laravel\Authentication\Tenancy\TenantSelection;
 use Tests\Concerns\InspectsIssuanceGuards;
+use Tests\Concerns\InteractsWithExternalSignIns;
 use Tests\Concerns\InteractsWithProofs;
 use Tests\Concerns\InteractsWithSessions;
 use Tests\Fixtures\Events\EventContextAssertions;
@@ -111,7 +112,7 @@ use Tests\TestCase;
 #[CoversTrait(SwitchesSessions::class)]
 final class SessionSwitchTest extends TestCase
 {
-    use InspectsIssuanceGuards, InteractsWithProofs, InteractsWithSessions;
+    use InspectsIssuanceGuards, InteractsWithExternalSignIns, InteractsWithProofs, InteractsWithSessions;
 
     /** @var string Guard over `ActivatableTenantMember`. */
     private const string GUARD = 'members';
@@ -1859,6 +1860,41 @@ final class SessionSwitchTest extends TestCase
     }
 
     /**
+     * A destination that does not accept the session's first factor refuses the
+     * switch, leaving the session where it was.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testADestinationNotAcceptingTheFirstFactorRefusesTheSwitch(): void
+    {
+        [$first, $second, $member] = $this->seedMemberships();
+
+        $destination = IdentifierCoercion::stringify($second->tenant_id);
+        $policy      = $this->scriptPolicy([]);
+
+        $policy->answer = static fn (TenantPolicyContext $context): TenantRequirement => IdentifierCoercion::stringify($context->tenant->getTenantIdentifier()) === $destination
+            ? new TenantRequirement('v1', acceptsFirstFactor: $context->connectionId() !== 'x-idp')
+            : new TenantRequirement;
+
+        $session = $this->sessions(self::GUARD)->signInExternally($this->linkedResult($member, 'x-idp'), self::asPrincipal($first))->session;
+
+        self::assertNotNull($session);
+
+        $row = self::withoutIssuanceGuard((array) DB::table('authentication_sessions')->sole());
+
+        $this->advance(5);
+
+        $refused = $this->assertSwitchFails(FailureReason::FIRST_FACTOR_NOT_ACCEPTED, $session, $second);
+
+        self::assertSame($destination, $refused->context->tenantId);
+        self::assertEquals($row, self::withoutIssuanceGuard((array) DB::table('authentication_sessions')->sole()));
+
+        $this->bearer($session->tokens->accessToken->reveal())->assertOk();
+    }
+
+    /**
      * A destination asking for a further factor returns the session to pending
      * until it is met.
      *
@@ -2233,6 +2269,41 @@ final class SessionSwitchTest extends TestCase
         self::assertSame([SessionReturnedToPending::class], $this->recordedClasses());
         self::assertSame(AuthenticationFlow::SWITCH, $this->recordedEvent(SessionReturnedToPending::class)->flow);
         self::assertSame('pending', DB::table('authentication_sessions')->value('status'));
+    }
+
+    /**
+     * A grace retry is refused when the tenant no longer accepts the session's
+     * first factor.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAGraceRetryIsHeldToTheFirstFactorTheTenantAccepts(): void
+    {
+        [$first, , $member, $own] = $this->seedMemberships();
+
+        $session = $this->sessions(self::GUARD)->signInExternally($this->linkedResult($member, 'x-idp'), self::asPrincipal($first))->session;
+
+        self::assertNotNull($session);
+
+        $this->advance(5);
+
+        self::assertNotNull(
+            self::sessionsOf($this->freshGuard(self::GUARD))->refresh(self::bodyToken($session->tokens), self::requestClient())->session,
+        );
+
+        $this->advance(1);
+
+        $policy = $this->scriptPolicy([]);
+
+        $policy->answer = static fn (TenantPolicyContext $context): TenantRequirement => new TenantRequirement('v1', acceptsFirstFactor: $context->connectionId() !== 'x-idp');
+
+        $row     = self::withoutIssuanceGuard((array) DB::table('authentication_sessions')->sole());
+        $refused = $this->assertTargetFails(FailureReason::FIRST_FACTOR_NOT_ACCEPTED, $session, SwitchTarget::tenant(TenantSelection::principalDefault()));
+
+        self::assertSame(IdentifierCoercion::stringify($own->getKey()), $refused->context->tenantId);
+        self::assertEquals($row, self::withoutIssuanceGuard((array) DB::table('authentication_sessions')->sole()));
     }
 
     /**

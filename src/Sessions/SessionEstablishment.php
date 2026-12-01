@@ -30,7 +30,6 @@ use SineMacula\Laravel\Authentication\Proofs\SignInProof;
 use SineMacula\Laravel\Authentication\Requirements\Requirement;
 use SineMacula\Laravel\Authentication\Runtime\GuardContext;
 use SineMacula\Laravel\Authentication\Sessions\Enums\PendingRequirement;
-use SineMacula\Laravel\Authentication\Tenancy\Enums\TenantPolicyStanding;
 use SineMacula\Laravel\Authentication\Tenancy\SessionEvidence;
 
 /**
@@ -196,8 +195,10 @@ final readonly class SessionEstablishment
 
         $policy = $this->evaluation->tenantPolicy($identity, $principal, $tenant, null, $context->client, $now, $evidence);
 
-        if ($policy->standing === TenantPolicyStanding::SSO_REQUIRED) {
-            return new Refused(FailureReason::SSO_REQUIRED, $identity, $principal, $tenant, $proven);
+        $refusal = $policy->standing->refusal();
+
+        if ($refusal !== null) {
+            return new Refused($refusal, $identity, $principal, $tenant, $proven);
         }
 
         $outstanding = Requirement::strictest($owed, $policy->factor);

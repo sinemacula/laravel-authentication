@@ -33,6 +33,8 @@ use SineMacula\Laravel\Authentication\Guards\JwtGuard;
 use SineMacula\Laravel\Authentication\Models\Session;
 use SineMacula\Laravel\Authentication\Models\SessionProof;
 use SineMacula\Laravel\Authentication\Proofs\Enums\ProofKind;
+use SineMacula\Laravel\Authentication\Proofs\Provenance;
+use SineMacula\Laravel\Authentication\Proofs\SignInProof;
 use SineMacula\Laravel\Authentication\Requirements\Enums\RequirementKind;
 use SineMacula\Laravel\Authentication\Requirements\Requirement;
 use SineMacula\Laravel\Authentication\Requirements\RequirementPart;
@@ -47,6 +49,7 @@ use SineMacula\Laravel\Authentication\Sessions\SessionWriter;
 use SineMacula\Laravel\Authentication\Sessions\SignInContext;
 use SineMacula\Laravel\Authentication\Sessions\SignInResult;
 use SineMacula\Laravel\Authentication\Support\IdentifierCoercion;
+use SineMacula\Laravel\Authentication\Tenancy\TenantPolicyContext;
 use SineMacula\Laravel\Authentication\Tenancy\TenantRequirement;
 use SineMacula\Laravel\Authentication\Tenancy\TenantSelection;
 use Tests\Concerns\InteractsWithProofs;
@@ -889,6 +892,41 @@ final class SessionEstablishmentTest extends TestCase
         self::assertSame([], $this->recordedClasses());
         self::assertCount(1, $policy->asked);
         self::assertNull($policy->asked[0]->session);
+    }
+
+    /**
+     * A tenant that does not accept the sign-in's first factor refuses it as
+     * `first_factor_not_accepted` before any write.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testATenantNotAcceptingTheFirstFactorRefusesTheSignInBeforeAnyWrite(): void
+    {
+        [$member, $membership, $tenant] = $this->seedMember();
+
+        $policy = $this->bindTenantPolicy(new TenantRequirement);
+
+        $policy->answer = static fn (TenantPolicyContext $context): TenantRequirement => new TenantRequirement('v1', acceptsFirstFactor: $context->connectionId() !== 'x-idp');
+
+        $this->recordEvents([SessionPending::class, SessionCreated::class, SignedIn::class]);
+
+        $refused = $this->establishment($this->freshGuard('members'))->proceed(
+            $member,
+            [$membership, []],
+            'email',
+            $this->context(),
+            SignInProof::external('sso', new Provenance('x-idp'), CarbonImmutable::now()),
+            $this->recheck(),
+        );
+
+        self::assertInstanceOf(Refused::class, $refused);
+        self::assertSame(FailureReason::FIRST_FACTOR_NOT_ACCEPTED, $refused->reason);
+        self::assertIsModel($membership, $refused->principal);
+        self::assertIsModel($tenant, $refused->tenant);
+        self::assertSame(0, DB::table('authentication_sessions')->count());
+        self::assertSame([], $this->recordedClasses());
     }
 
     /**

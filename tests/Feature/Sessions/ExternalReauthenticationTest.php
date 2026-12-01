@@ -637,6 +637,7 @@ final class ExternalReauthenticationTest extends TestCase
 
         $refusals = [
             [new TenantRequirement('v2', connections: ['connection-8']), FailureReason::SSO_REQUIRED],
+            [new TenantRequirement('v4', acceptsFirstFactor: false), FailureReason::FIRST_FACTOR_NOT_ACCEPTED],
             [new TenantRequirement('v3', new Requirement(multifactor: new RequirementPart)), FailureReason::ADDITIONAL_FACTOR_REQUIRED],
         ];
 
@@ -653,7 +654,11 @@ final class ExternalReauthenticationTest extends TestCase
         $key       = IdentifierCoercion::stringify($session->record->getKey());
 
         self::assertSame(
-            [[FailureReason::SSO_REQUIRED, $principal, $key], [FailureReason::ADDITIONAL_FACTOR_REQUIRED, $principal, $key]],
+            [
+                [FailureReason::SSO_REQUIRED, $principal, $key],
+                [FailureReason::FIRST_FACTOR_NOT_ACCEPTED, $principal, $key],
+                [FailureReason::ADDITIONAL_FACTOR_REQUIRED, $principal, $key],
+            ],
             array_map(
                 static fn (AuthenticationFailed $event): array => [$event->reason, $event->context->principalId, $event->context->sessionId],
                 $this->recordedAs(AuthenticationFailed::class),

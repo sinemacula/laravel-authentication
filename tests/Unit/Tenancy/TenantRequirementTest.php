@@ -55,6 +55,7 @@ final class TenantRequirementTest extends TestCase
         self::assertTrue($answer->factor->isEmpty());
         self::assertNull($answer->connections);
         self::assertTrue($answer->admitsConnection(null));
+        self::assertTrue($answer->acceptsFirstFactor);
         self::assertSame('api', $context->application);
     }
 
@@ -78,6 +79,21 @@ final class TenantRequirementTest extends TestCase
 
         self::assertSame([], $none->connections);
         self::assertFalse($none->admitsConnection('conn-a'));
+    }
+
+    /**
+     * An answer keeps whether it accepts the first factor, apart from its
+     * connections.
+     *
+     * @return void
+     */
+    public function testAnAnswerKeepsWhetherItAcceptsTheFirstFactor(): void
+    {
+        $refused = new TenantRequirement('v1', acceptsFirstFactor: false);
+
+        self::assertFalse($refused->acceptsFirstFactor);
+        self::assertNull($refused->connections);
+        self::assertTrue((new TenantRequirement('v1', connections: ['conn-a']))->acceptsFirstFactor);
     }
 
     /**
@@ -136,7 +152,8 @@ final class TenantRequirementTest extends TestCase
         self::assertTrue((new TenantPolicyVerdict(TenantPolicyStanding::MET, 'v1'))->isMet());
         self::assertFalse((new TenantPolicyVerdict(TenantPolicyStanding::FACTOR_REQUIRED, null))->isMet());
         self::assertFalse((new TenantPolicyVerdict(TenantPolicyStanding::SSO_REQUIRED, null))->isMet());
-        self::assertSame(['met', 'factor_required', 'sso_required'], array_column(TenantPolicyStanding::cases(), 'value'));
+        self::assertFalse((new TenantPolicyVerdict(TenantPolicyStanding::FIRST_FACTOR_NOT_ACCEPTED, null))->isMet());
+        self::assertSame(['met', 'factor_required', 'sso_required', 'first_factor_not_accepted'], array_column(TenantPolicyStanding::cases(), 'value'));
     }
 
     /**

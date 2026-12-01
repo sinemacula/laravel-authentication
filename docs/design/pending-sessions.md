@@ -28,10 +28,10 @@ checked before it gets here is in `session-service.md`; the choice of principal 
   (`session-service.md`); its principals are listed and each admitted (`PendingEvaluation::principals()`); one is
   selected (named, the only one, or none while a choice is outstanding); the identity-level factor policy is asked with
   no principal or tenant; for a selected principal, its tenant is admitted (`TenantAdmission::select()`) and that
-  tenant's policy judged against the sign-in's own evidence in memory (`sso_required` refuses, writing nothing).
-  `requires` is then `mfa` when the factor is owed, followed by `principal` when none is selected. With nothing required
-  the session is written active; otherwise `SessionWriter::createPending()` writes it pending, with its first proof and
-  provenance, in one transaction.
+  tenant's policy judged against the sign-in's own evidence in memory (`sso_required` or `first_factor_not_accepted`
+  refuses, writing nothing). `requires` is then `mfa` when the factor is owed, followed by `principal` when none is
+  selected. With nothing required the session is written active; otherwise `SessionWriter::createPending()` writes it
+  pending, with its first proof and provenance, in one transaction.
 - The credential is `<session key>.<secret>`: the secret from `RefreshTokenHasher::generate()`, only its digest stored
   and compared in constant time. It is split at its last `.`, since the secret is base64url and has none, so a session
   model whose key holds a `.` is found by it. It is handed out once, in the result's body (`SignInResult::$credential`),
@@ -97,9 +97,10 @@ checked before it gets here is in `session-service.md`; the choice of principal 
   (`proof_binding_mismatch`). Each accepted call stores one proof, also when the session stays pending: a verification
   is single use on the further-factor package's side.
 - `choose()` takes the principal (`principal_mismatch` when it is not the identity's own, resolved through the hinted
-  path) and the tenant the call names or the principal's own. Its tenant's policy asking for connections refuses that
-  principal alone (`sso_required`, nothing recorded, the session left pending for another choice); asking for a factor
-  records the principal and tenant and leaves the session waiting on `mfa` with the same credential.
+  path) and the tenant the call names or the principal's own. Its tenant's policy asking for connections, or not
+  accepting the session's first factor, refuses that principal alone (`sso_required` or `first_factor_not_accepted`,
+  nothing recorded, the session left pending for another choice); asking for a factor records the principal and tenant
+  and leaves the session waiting on `mfa` with the same credential.
 - `SessionActivation::activate()` writes the active state with one compare-and-swap under the lock on `status =
   pending` and the digest: `status = active`, `requires` and `pending_key` cleared, the principal and `tenant_id`, a new
   rotation id, a fresh idle deadline, the last use and the policy version answered, and only then issues the pair, for

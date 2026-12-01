@@ -495,6 +495,7 @@ final class AdmissionRecheck
             FailureReason::PRINCIPAL_INACTIVE   => RevocationReason::PRINCIPAL_DEACTIVATED,
             FailureReason::TENANT_INACTIVE      => RevocationReason::TENANT_DEACTIVATED,
             FailureReason::SSO_REQUIRED,
+            FailureReason::FIRST_FACTOR_NOT_ACCEPTED,
             FailureReason::ADDITIONAL_FACTOR_REQUIRED => RevocationReason::TENANT_POLICY_CHANGED,
             default                                   => RevocationReason::SIGNED_OUT_EVERYWHERE,
         };

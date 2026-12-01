@@ -238,9 +238,10 @@ trait SignsInWithCredentials
         $policy = TenantPolicyCheck::check($this->context->name(), $admitted, null, $client, $now, new ProofSource($evidence));
 
         return match ($policy->standing) {
-            TenantPolicyStanding::SSO_REQUIRED    => Refused::after(FailureReason::SSO_REQUIRED, $admitted),
-            TenantPolicyStanding::FACTOR_REQUIRED => Refused::after(FailureReason::ADDITIONAL_FACTOR_REQUIRED, $admitted),
-            TenantPolicyStanding::MET             => $admitted,
+            TenantPolicyStanding::SSO_REQUIRED              => Refused::after(FailureReason::SSO_REQUIRED, $admitted),
+            TenantPolicyStanding::FIRST_FACTOR_NOT_ACCEPTED => Refused::after(FailureReason::FIRST_FACTOR_NOT_ACCEPTED, $admitted),
+            TenantPolicyStanding::FACTOR_REQUIRED           => Refused::after(FailureReason::ADDITIONAL_FACTOR_REQUIRED, $admitted),
+            TenantPolicyStanding::MET                       => $admitted,
         };
     }
 

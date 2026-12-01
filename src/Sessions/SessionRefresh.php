@@ -220,9 +220,10 @@ final readonly class SessionRefresh
         CarbonImmutable $now,
     ): FailureReason|RefreshCredential {
         return match (TenantPolicyCheck::check($this->context->name(), $admitted, $session, $client, $now)->standing) {
-            TenantPolicyStanding::SSO_REQUIRED    => FailureReason::SSO_REQUIRED,
-            TenantPolicyStanding::FACTOR_REQUIRED => FailureReason::ADDITIONAL_FACTOR_REQUIRED,
-            TenantPolicyStanding::MET             => new RefreshCredential($admitted->identity, $admitted->principal, $admitted->tenant, $session, $source),
+            TenantPolicyStanding::SSO_REQUIRED              => FailureReason::SSO_REQUIRED,
+            TenantPolicyStanding::FIRST_FACTOR_NOT_ACCEPTED => FailureReason::FIRST_FACTOR_NOT_ACCEPTED,
+            TenantPolicyStanding::FACTOR_REQUIRED           => FailureReason::ADDITIONAL_FACTOR_REQUIRED,
+            TenantPolicyStanding::MET                       => new RefreshCredential($admitted->identity, $admitted->principal, $admitted->tenant, $session, $source),
         };
     }
 

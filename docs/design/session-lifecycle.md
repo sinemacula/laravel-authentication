@@ -218,9 +218,9 @@ session that ended is deleted. Starting a session is in `session-service.md`; re
   in its place, so a check never ends a session for a subject it left. No access contract or application policy is
   asked; the authentication policy of an active tenant the session newly acts in is (`TenantPolicyCheck::shortfall()`),
   unless the session records the very version answered, and an active session that falls short or a pending one that
-  needs another connection fails as `sso_required` or `additional_factor_required`, revoked as `tenant_policy_changed`,
-  since `tenantPolicyChanged()` finds no session written after its last pass. A failure revokes the session
-  (`RevocationWriter::revoke()`, conditional) with the
+  needs another connection or another first factor fails as `sso_required`, `first_factor_not_accepted` or
+  `additional_factor_required`, revoked as `tenant_policy_changed`, since `tenantPolicyChanged()` finds no session
+  written after its last pass. A failure revokes the session (`RevocationWriter::revoke()`, conditional) with the
   matching reason; reports the call routes through `AdmissionRecheck::then()` (a switch's `SessionReturnedToPending`
   among them, through `PendingTransitions::reportingThrough()`) run only after a pass, and those through `afterCheck()`
   (a superseded session's `SessionRevoked`) after the check whatever it found, the check being registered before either

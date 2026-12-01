@@ -7,8 +7,8 @@ namespace SineMacula\Laravel\Authentication\Tenancy;
 use SineMacula\Laravel\Authentication\Requirements\Requirement;
 
 /**
- * A tenant authentication policy's answer: the further factor, the connections
- * and the version.
+ * A tenant authentication policy's answer: the further factor, the connections,
+ * whether it accepts the first factor, and the version.
  *
  * @api
  *
@@ -29,6 +29,7 @@ final readonly class TenantRequirement
      * @param  ?string  $version
      * @param  \SineMacula\Laravel\Authentication\Requirements\Requirement  $factor
      * @param  ?array<array-key, mixed>  $connections
+     * @param  bool  $acceptsFirstFactor
      *
      * @throws \InvalidArgumentException
      */
@@ -42,6 +43,9 @@ final readonly class TenantRequirement
 
         // The connection ids, a list of non-empty strings, or `null`.
         ?array $connections = null,
+
+        /** Whether the tenant accepts the first factor the session, or sign-in, was established with. */
+        public bool $acceptsFirstFactor = true,
     ) {
         if ($version !== null && ($version === '' || mb_strlen($version) > self::VERSION_MAX_LENGTH)) {
             throw new \InvalidArgumentException(sprintf('A tenant policy version must be between 1 and %d characters.', self::VERSION_MAX_LENGTH));

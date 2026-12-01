@@ -242,6 +242,45 @@ final class TenantPolicyChangesTest extends TestCase
     }
 
     /**
+     * A change that no longer accepts a first factor revokes the sessions,
+     * pending ones included, established with it, and only those.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testSessionsWithAFirstFactorNoLongerAcceptedAreRevoked(): void
+    {
+        [$member, $membership, $tenant] = $this->seedMember();
+
+        $password = $this->signedIn()->record->getKey();
+        $waiting  = $this->pendingFor();
+        $external = $this->sessions('members')->signInExternally($this->linkedResult($member, 'x-idp'), self::asPrincipal($membership))->session?->record->getKey();
+
+        $factors = \Mockery::mock(AdditionalFactorPolicy::class);
+
+        $factors->shouldReceive('requirementFor')->andReturn(new Requirement(new RequirementPart));
+        app()->instance(AdditionalFactorPolicy::class, $factors);
+
+        $pending = $this->sessions('members')->signInExternally($this->linkedResult($member, 'x-idp', 'link-2'), self::asPrincipal($membership))->pending?->id;
+
+        self::assertNotNull($external);
+        self::assertNotNull($pending);
+
+        $this->policy->answer = static fn (TenantPolicyContext $context): TenantRequirement => new TenantRequirement(
+            'v2',
+            acceptsFirstFactor: $context->connectionId() !== 'x-idp',
+        );
+
+        self::assertSame(2, $this->sessions('members')->tenantPolicyChanged($tenant));
+        self::assertSame(RevocationReason::TENANT_POLICY_CHANGED->value, $this->rowOf($external)->getRevokedReason());
+        self::assertSame(RevocationReason::TENANT_POLICY_CHANGED->value, $this->rowOf($pending)->getRevokedReason());
+        self::assertNull($this->rowOf($password)->getRevokedAt());
+        self::assertSame('v2', $this->rowOf($password)->getTenantPolicyVersion());
+        self::assertNull($this->rowOf($waiting)->getRevokedAt());
+    }
+
+    /**
      * A session already recorded at the version the policy answers is not
      * judged again.
      *

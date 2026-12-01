@@ -68,11 +68,12 @@ pending, are in `pending-sessions.md`; the active tenant and the tenant authenti
   the session pending for another. It admits the identity and the method again, resolves the chosen principal through
   the hinted path as the very one named and owned (`principal_mismatch`), admits it, and admits the tenant the call
   names or the principal's own (`Admission\TenantAdmission::select()`); then judges that tenant's authentication policy,
-  whose connection requirement refuses this principal alone (`sso_required`, nothing recorded), and asks the factor
-  policy again: a factor either asks for records the principal and tenant and leaves the session waiting on `mfa`, with
-  the same credential; otherwise the session activates as the principal. The proven session is replaced (revoked as
-  `superseded`) at the first activation only when it is still the one proven and records the chosen principal; otherwise
-  it is left as it is. Offering or discarding the choice revokes nothing else.
+  whose connection requirement, or refusal of the session's first factor, refuses this principal alone (`sso_required`
+  or `first_factor_not_accepted`, nothing recorded), and asks the factor policy again: a factor either asks for records
+  the principal and tenant and leaves the session waiting on `mfa`, with the same credential; otherwise the session
+  activates as the principal. The proven session is replaced (revoked as `superseded`) at the first activation only when
+  it is still the one proven and records the chosen principal; otherwise it is left as it is. Offering or discarding the
+  choice revokes nothing else.
 - The attempt slots a sign-in took stay counted while it waits for a choice and are given back only once the session
   first activates.
 - A switch is proven by the session's refresh token, never an access token, and judged by `RefreshJudgment::classify()`
@@ -102,11 +103,12 @@ pending, are in `pending-sessions.md`; the active tenant and the tenant authenti
   (`session_principal_mismatch`). Then the destination tenant's authentication policy judges the session against its own
   proofs and provenance, read current (`TenantPolicyCheck::check()`, inside the switch's transaction, with the session's
   row held after its issuance guard; see `proofs-and-freshness.md`): connections the session was not established through
-  refuse the switch (`sso_required`, with only the issuance guard written and no switch or rotation applied); a further
-  factor the session lacks returns it to pending with the destination recorded (`PendingTransitions::returnToPending()`,
-  flow `switch`), a missed compare-and-swap there judged as a missed switch swap is. A return forgets a binding of the
-  guard to the session (`GuardBinding::forgetSession()`, no event), as a refresh's return does, so nothing later in the
-  request acts in the context it left.
+  refuse the switch (`sso_required`, with only the issuance guard written and no switch or rotation applied), as a first
+  factor the tenant does not accept does (`first_factor_not_accepted`), leaving the session in its current tenant; a
+  further factor the session lacks returns it to pending with the destination recorded
+  (`PendingTransitions::returnToPending()`, flow `switch`), a missed compare-and-swap there judged as a missed switch
+  swap is. A return forgets a binding of the guard to the session (`GuardBinding::forgetSession()`, no event), as a
+  refresh's return does, so nothing later in the request acts in the context it left.
 - The absolute deadline stays the session's, held to `signed_in_at` plus the guard's absolute lifetime
   (`session_expired` when that has passed), so a lifetime shortened or set since the sign-in applies and a switch never
   extends the session or lifts its deadline; a session with no absolute deadline under a guard with no absolute limit
@@ -126,8 +128,9 @@ pending, are in `pending-sessions.md`; the active tenant and the tenant authenti
   already reached writes the floor past the rotation, see `SessionRecords\SwitchFloor`) or the token's own `principal`
   is the destination; anything else is `rotation_conflict`, without revoking. The destination tenant's policy is asked
   again on a retry, as a refresh with the same token asks it (the rotation that opened the window may have been a
-  refresh, or the policy may have changed since): `sso_required` refuses the retry, writing only the issuance guard, and
-  a further factor the session lacks returns it to pending, a return that loses its swap answered `rotation_conflict`.
+  refresh, or the policy may have changed since): `sso_required` or `first_factor_not_accepted` refuses the retry,
+  writing only the issuance guard, and a further factor the session lacks returns it to pending, a return that loses its
+  swap answered `rotation_conflict`.
 - A missed swap re-reads the row with a lock and judges it once: a still-current id is `rotation_conflict`, a previous
   id is answered by the retry rule against the row as it now is (after the owner is checked again), and anything else
   fails for its reason, a replay (`rotation_reuse`) revoking the session as a first judgement does. There is never a

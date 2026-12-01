@@ -199,7 +199,7 @@ final readonly class TenantPolicyChanges
         }
 
         $pending = $session->getStatus() === SessionStatus::PENDING;
-        $short   = $verdict->standing    === TenantPolicyStanding::SSO_REQUIRED || (!$pending && !$verdict->isMet());
+        $short   = $verdict->standing->refusal() !== null || (!$pending && !$verdict->isMet());
 
         if ($short) {
             return $this->revoke($session, $tenant, $tenantId, $now);

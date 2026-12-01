@@ -145,11 +145,11 @@ transaction short. Keys are time-ordered and the index sorts a session's proofs 
 A judgement holds these locks even when it issues nothing: `factorChanged()`, `factorRemoved()`, a `satisfy()` or
 `choose()` that leaves the session pending, a refresh or a switch that returns it to pending, a reauthentication its
 tenant refuses, and every freshness judgement under the lock, a refused one included (the gate's, held for as long as
-the factor package's transaction). Where the tenant's policy names connections, the judgement also locks the session's
-provenance row, or, for a session with none, the gap its key falls in, where only an external sign-in's provenance can
-be inserted, and so does `externalStanding()` asked inside your transaction. A read of a session's proofs or first
-factor inside your transaction (the session service's, or a contribution subject's) holds the proofs' locks as a
-judgement does, until you commit.
+the factor package's transaction). Where the session's connection is read (the tenant's policy names connections, or
+reads `connectionId()` to judge the first factor), the judgement also locks the session's provenance row, or, for a
+session with none, the gap its key falls in, where only an external sign-in's provenance can be inserted, and so does
+`externalStanding()` asked inside your transaction. A read of a session's proofs or first factor inside your transaction
+(the session service's, or a contribution subject's) holds the proofs' locks as a judgement does, until you commit.
 
 The waiting side then commits; the wait never deadlocks on its own, but it can when your transaction, after the issuance
 or judgement, goes on to take a lock the waiting side already holds: an external sign-in holds its link's guard row, and
@@ -364,11 +364,12 @@ another link than the contract answers). The link contract is asked before anyth
 locked, after every lock the adapter took, and judged again (still the session read before the lock, and its
 provenance), so call it inside the adapter's transaction on the storage connection. With the proof recorded, the session
 must still meet its tenant's authentication policy, as at any redemption: a connection the tenant no longer admits is
-`sso_required`, and a further factor it now requires that none of the session's accepted evidence, this proof's
-included, meets is `additional_factor_required`; either rolls the proof back and writes nothing, so the next refresh
-revokes the session or returns it to pending. The tenant's policy and the evidence policy are asked then, under the
-session's row lock, so they must only read, or take no lock the adapter does not already hold. A database error, a
-serialization failure included, propagates for the adapter to retry the whole transaction.
+`sso_required`, a first factor it no longer accepts `first_factor_not_accepted`, and a further factor it now requires
+that none of the session's accepted evidence, this proof's included, meets is `additional_factor_required`; each rolls
+the proof back and writes nothing, so the next refresh revokes the session or returns it to pending. The tenant's policy
+and the evidence policy are asked then, under the session's row lock, so they must only read, or take no lock the
+adapter does not already hold. A database error, a serialization failure included, propagates for the adapter to retry
+the whole transaction.
 
 The proof is recorded as `external_reauthentication`, timed when the provider authenticated the identity (now, when that
 is after now, and as given when it is before the session began, as a provider's clock running behind can give), so the
@@ -661,14 +662,16 @@ the principal act in (`tenant_ineligible`, also for a tenant `TenantResolver` ca
 (`tenant_inactive`).
 
 Then the destination tenant's authentication policy judges the session, with the proofs and provenance it already holds:
-a policy that requires connections the session was not established through refuses the switch (`sso_required`) and
-leaves the session as it was, and one that asks for a further factor the session lacks returns the session to pending
-with the destination recorded, instead of re-issuing its pair. The result is then `isPending()`, carrying the pending
-session (`pending`) and its credential (`credential`, only ever in the response's body); a guard the request already
-bound to the session forgets it, with no event; the session's tokens are refused until the factor is given (see [Signing
-in](signing-in.md)), and it then activates as the destination. The identity-level additional-factor policy is asked only
-then, once the destination's policy has returned the session to pending, so the pending session names both what the
-tenant asks and what the identity still owes; a switch the destination's policy lets through never asks it.
+a policy that requires connections the session was not established through refuses the switch (`sso_required`), as does
+one that does not accept the first factor the session was established with (`first_factor_not_accepted`), and either
+leaves the session as it was, in its current tenant; one that asks for a further factor the session lacks returns the
+session to pending with the destination recorded, instead of re-issuing its pair. The result is then `isPending()`,
+carrying the pending session (`pending`) and its credential (`credential`, only ever in the response's body); a guard
+the request already bound to the session forgets it, with no event; the session's tokens are refused until the factor is
+given (see [Signing in](signing-in.md)), and it then activates as the destination. The identity-level additional-factor
+policy is asked only then, once the destination's policy has returned the session to pending, so the pending session
+names both what the tenant asks and what the identity still owes; a switch the destination's policy lets through never
+asks it.
 
 With the current rotation id, the token's principal must be the one the session records (`session_principal_mismatch`).
 The switch keeps the session's absolute deadline, or its having none while the guard sets no limit, held to the guard's
@@ -688,10 +691,11 @@ writing nothing but the issuance guard, only when the session records the destin
 its last rotation was the switch to them (a lost switch response, retried) or the token's own principal is the
 destination; anything else is `rotation_conflict`, without revoking, and the client retries with its current token. The
 retry is held to the destination tenant's authentication policy as a refresh with the same token is: a tenant that now
-requires a connection the session was not established through refuses it as `sso_required`, leaving the session as it
-was, and one that asks for a further factor the session lacks returns the session to pending. When another request
-changes the session between the switch's read and its write, the row is read again with a lock and judged once more
-under the same rules; the swap is never tried twice.
+requires a connection the session was not established through refuses it as `sso_required`, and one that does not accept
+the session's first factor as `first_factor_not_accepted`, leaving the session as it was; one that asks for a further
+factor the session lacks returns the session to pending. When another request changes the session between the switch's
+read and its write, the row is read again with a lock and judged once more under the same rules; the swap is never tried
+twice.
 
 A switch schedules `PrincipalSwitched` for its commit on the session's connection, with the new principal and tenant in
 its context, the previous principal as the session recorded it (`previousPrincipalType`, `previousPrincipalId`), the
@@ -1402,13 +1406,14 @@ given `Auth::session()`, `signOutEverywhere(keepCurrentSession: true)`) does not
 ### Tenant authentication policies
 
 A tenant may ask more of the sessions active in it than the identity's own sign-in did: a further factor, or a sign-in
-through one of its connections (single sign-on). The package asks the bound `Contracts\TenantAuthenticationPolicy` (the
-default, `RequireNothingOfTenants`, asks nothing; see
-[Tenant authentication policies](extending.md#tenant-authentication-policies)) whenever a session comes to act in a
-tenant or keeps acting in it: at sign-in once a principal is selected, at a choice of principal, when a pending session
-activates, at every refresh, for the destination of a switch, when the factor package judges the current session again
-(`factorRemoved()`, `factorChanged()`), when `Auth::caller()` reads a refresh credential, and at a reauthentication at
-the external provider (`reauthenticateExternally()`), never on a bearer request. A session that falls short:
+through one of its connections (single sign-on); and it may refuse the first factor a session was established with, such
+as another tenant's identity provider it does not trust. The package asks the bound
+`Contracts\TenantAuthenticationPolicy` (the default, `RequireNothingOfTenants`, asks nothing; see [Tenant authentication
+policies](extending.md#tenant-authentication-policies)) whenever a session comes to act in a tenant or keeps acting in
+it: at sign-in once a principal is selected, at a choice of principal, when a pending session activates, at every
+refresh, for the destination of a switch, when the factor package judges the current session again (`factorRemoved()`,
+`factorChanged()`), when `Auth::caller()` reads a refresh credential, and at a reauthentication at the external provider
+(`reauthenticateExternally()`), never on a bearer request. A session that falls short:
 
 | Where                                 | Needs a connection                                                       | Lacks a further factor                                                   |
 |---------------------------------------|--------------------------------------------------------------------------|--------------------------------------------------------------------------|
@@ -1421,6 +1426,11 @@ the external provider (`reauthenticateExternally()`), never on a bearer request.
 | `attempt()`                           | refused as `sso_required`                                                | refused as `additional_factor_required`                                  |
 | The caller of a refresh credential    | no caller (`sso_required`), nothing written                              | no caller (`additional_factor_required`), nothing written                |
 | External reauthentication             | refused as `sso_required`, the proof rolled back, nothing written        | refused as `additional_factor_required`, the proof rolled back           |
+
+A session whose first factor the tenant does not accept falls short as one that needs a connection does, in every row,
+with `first_factor_not_accepted` wherever the row names `sso_required`. Connections are judged first, so a session that
+falls short of both is `sso_required`. Nothing in the session repairs it: a reauthentication does not replace the
+session's first factor, so only a fresh sign-in with a method the tenant accepts meets the policy.
 
 A further factor is met only as the bound `Contracts\ExternalEvidencePolicy` judges an external provider's accepted
 evidence (see [Proofs and provenance](#proofs-and-provenance)) or the bound `Contracts\RequirementCheck` judges the
@@ -1453,16 +1463,17 @@ pruning) on the storage connection first, reading their keys in key order a chun
 and only then judges them, reading them again a chunk at a time and each one's proofs and provenance current (see
 [Issuance order](#issuance-order)); skips a session recorded at the very version the policy now answers (neither
 `null`); revokes an active one that no longer meets it as `tenant_policy_changed`, and a pending one only when it would
-need another connection (a pending one that lacks a factor is judged when it activates); and records the version on an
-active one that meets it. It returns how many it revoked, and `SessionRevoked` reports each once committed. Call it
-inside the transaction that publishes the change, on the storage connection, so the two commit or roll back together (it
-runs as a savepoint and never commits on its own). Called inside a transaction on the storage connection or the tenant's
-own, it judges the tenant's sessions once more after that commits, at that time, skipping those the first pass recorded
-and reporting each it revokes without counting it; a rollback runs no second pass. A sign-in, choice or switch into the
-tenant that read the old policy and commits after that pass is judged by its own check once committed (see [Sign-ins
-racing a deactivation or deletion](#sign-ins-racing-a-deactivation-or-deletion)): unless the session records the very
-version the policy now answers, it is judged as the helper judges it, an active session that falls short and a pending
-one that needs another connection revoked as `tenant_policy_changed`, and the call refused as `sso_required` or
+need another connection or another first factor (a pending one that lacks a factor is judged when it activates); and
+records the version on an active one that meets it. It returns how many it revoked, and `SessionRevoked` reports each
+once committed. Call it inside the transaction that publishes the change, on the storage connection, so the two commit
+or roll back together (it runs as a savepoint and never commits on its own). Called inside a transaction on the storage
+connection or the tenant's own, it judges the tenant's sessions once more after that commits, at that time, skipping
+those the first pass recorded and reporting each it revokes without counting it; a rollback runs no second pass. A
+sign-in, choice or switch into the tenant that read the old policy and commits after that pass is judged by its own
+check once committed (see [Sign-ins racing a deactivation or deletion](#sign-ins-racing-a-deactivation-or-deletion)):
+unless the session records the very version the policy now answers, it is judged as the helper judges it, an active
+session that falls short and a pending one that needs another connection or another first factor revoked as
+`tenant_policy_changed`, and the call refused as `sso_required`, `first_factor_not_accepted` or
 `additional_factor_required`. Either the helper reads the session or the check reads the change, so long as the policy
 reads its own state as committed. Change the policy's version whenever anything its answer depends on changes, so the
 helper never skips a session it should judge. On MySQL and MariaDB at REPEATABLE READ it holds the shared locks of every
@@ -1521,25 +1532,26 @@ A route authenticates with the access credential of its guard (the one `auth:<gu
 declares another. `authentication.refresh[:<guard>]` declares the refresh credential: the one the guard's refresh token
 transport extracts, judged on the request's client (see [Refreshing](refreshing.md)), proven and admitted as a refresh
 would be, without rotating it, and judged against the tenant's authentication policy as a refresh judges it, without
-writing: a session the next refresh would revoke has no caller (`sso_required`), nor does one it would return to pending
-(`additional_factor_required`). A replayed refresh token revokes its session as `rotation_reuse`, as a refresh does, so
-a read route behind `authentication.refresh` can revoke one. A cookie application's route lives under its cookie's path,
-where the browser sends the cookie. `authentication.pending:<action>[,<guard>]` declares the pending credential for a
-pending action by its stable name (`mfa.verify`, `choose_principal`, ...), read as `PendingCredential::extract()` reads
-it, from the `session.pending_credential_field` body field (`pending_credential`; a JSON or form body, never the query
-string or a header): there is a caller only while it names a live pending session of the guard that allows that action
-now, and the operation the route then takes (`satisfy()`, `choose()`, an adapter's action after `pending()`) makes its
-own checks. The declaration governs `Auth::caller()` only: an adapter that reads the credential itself names the action
-it takes (`Auth::sessions()->pending($credential, PendingAction::VERIFY)`) or checks the session's `actions()`, and is
-not held to the route's declaration. A controller that read `Auth::caller()` as `null` answers it without calling the
-action, so a refused credential is reported once. An action that is not a pending action is an
-`InvalidArgumentException`. Each makes a guard it names the default for the request, as `auth:<guard>` does, and records
-the declaration, nothing else: the credential is never inferred from what a request carries, so a refresh cookie that
-rides on every request does not turn a read route into one a refresh token authenticates. The package orders both before
-`SubstituteBindings` in the HTTP kernel's middleware priority once the kernel is resolved, so the declaration is in
-place before any route parameter is bound however a route lists them, also when the application sets the whole list with
-`withMiddleware()`'s `priority()`, as long as that list holds `SubstituteBindings`; one that replaces the list later
-must put `SineMacula\Laravel\Authentication\Http\Middleware\UseRefreshCredential` and `UsePendingCredential` before
+writing: a session the next refresh would revoke has no caller (`sso_required` or `first_factor_not_accepted`), nor does
+one it would return to pending (`additional_factor_required`). A replayed refresh token revokes its session as
+`rotation_reuse`, as a refresh does, so a read route behind `authentication.refresh` can revoke one. A cookie
+application's route lives under its cookie's path, where the browser sends the cookie.
+`authentication.pending:<action>[,<guard>]` declares the pending credential for a pending action by its stable name
+(`mfa.verify`, `choose_principal`, ...), read as `PendingCredential::extract()` reads it, from the
+`session.pending_credential_field` body field (`pending_credential`; a JSON or form body, never the query string or a
+header): there is a caller only while it names a live pending session of the guard that allows that action now, and the
+operation the route then takes (`satisfy()`, `choose()`, an adapter's action after `pending()`) makes its own checks.
+The declaration governs `Auth::caller()` only: an adapter that reads the credential itself names the action it takes
+(`Auth::sessions()->pending($credential, PendingAction::VERIFY)`) or checks the session's `actions()`, and is not held
+to the route's declaration. A controller that read `Auth::caller()` as `null` answers it without calling the action, so
+a refused credential is reported once. An action that is not a pending action is an `InvalidArgumentException`. Each
+makes a guard it names the default for the request, as `auth:<guard>` does, and records the declaration, nothing else:
+the credential is never inferred from what a request carries, so a refresh cookie that rides on every request does not
+turn a read route into one a refresh token authenticates. The package orders both before `SubstituteBindings` in the
+HTTP kernel's middleware priority once the kernel is resolved, so the declaration is in place before any route parameter
+is bound however a route lists them, also when the application sets the whole list with `withMiddleware()`'s
+`priority()`, as long as that list holds `SubstituteBindings`; one that replaces the list later must put
+`SineMacula\Laravel\Authentication\Http\Middleware\UseRefreshCredential` and `UsePendingCredential` before
 `SubstituteBindings` itself.
 
 The caller is read only when it is asked for, and once per request for a guard and a credential, so asking twice proves

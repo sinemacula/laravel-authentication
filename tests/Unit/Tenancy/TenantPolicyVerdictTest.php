@@ -34,6 +34,7 @@ final class TenantPolicyVerdictTest extends TestCase
         yield 'met' => [TenantPolicyStanding::MET, true];
         yield 'a factor required' => [TenantPolicyStanding::FACTOR_REQUIRED, false];
         yield 'a connection required' => [TenantPolicyStanding::SSO_REQUIRED, false];
+        yield 'a first factor not accepted' => [TenantPolicyStanding::FIRST_FACTOR_NOT_ACCEPTED, false];
     }
 
     /**
@@ -79,6 +80,6 @@ final class TenantPolicyVerdictTest extends TestCase
     {
         $values = array_map(static fn (TenantPolicyStanding $standing): string => $standing->value, TenantPolicyStanding::cases());
 
-        self::assertSame(['met', 'factor_required', 'sso_required'], $values);
+        self::assertSame(['met', 'factor_required', 'sso_required', 'first_factor_not_accepted'], $values);
     }
 }
