@@ -841,6 +841,10 @@ final class ConfiguredFreshnessTest extends TestCase
         yield 'a level older than a day' => [self::level($tooOld)];
 
         yield 'phishing resistance older than a day' => [new Requirement(phishingResistance: new RequirementPart($tooOld))];
+
+        yield 'unrestricted of any age' => [new Requirement(unrestricted: new RequirementPart)];
+
+        yield 'unrestricted older than a day' => [new Requirement(unrestricted: new RequirementPart($tooOld))];
     }
 
     /**

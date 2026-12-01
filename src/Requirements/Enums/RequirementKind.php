@@ -26,4 +26,7 @@ enum RequirementKind: string
 
     // An authenticator that resists phishing
     case PHISHING_RESISTANCE = 'phishing_resistance';
+
+    // An authentication relying on no restricted authenticator
+    case UNRESTRICTED = 'unrestricted';
 }
