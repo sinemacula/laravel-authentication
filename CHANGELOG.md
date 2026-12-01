@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0](https://github.com/sinemacula/laravel-authentication/compare/v0.1.0...v0.2.0) (2026-12-01)
+
+
+### Features
+
+* add an unrestricted part to requirements ([#258](https://github.com/sinemacula/laravel-authentication/issues/258)) ([5ed1109](https://github.com/sinemacula/laravel-authentication/commit/5ed1109eea6367e435428813f016a1bdf3873da1))
+* let a tenant policy refuse the session's first factor ([#259](https://github.com/sinemacula/laravel-authentication/issues/259)) ([fb599f7](https://github.com/sinemacula/laravel-authentication/commit/fb599f7475164910daff4e253a587b61b343fc0a))
+
 ## 0.1.0 (2026-11-21)
 
 First release. Stateless contextual authentication for Laravel that tells apart the identity that signed in, the
