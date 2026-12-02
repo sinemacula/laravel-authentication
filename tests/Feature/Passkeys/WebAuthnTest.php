@@ -145,6 +145,34 @@ final class WebAuthnTest extends TestCase
     }
 
     /**
+     * A decoded response is held to the depth its JSON form is, so it parses
+     * only as deep as the JSON would.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testADecodedResponseIsHeldToTheJsonDepth(): void
+    {
+        $authenticator = new VirtualAuthenticator(self::ORIGIN);
+        $registration  = $authenticator->create($this->creation());
+
+        foreach ([14 => true, 15 => false] as $levels => $parses) {
+
+            $nested = 'leaf';
+
+            for ($level = 0; $level < $levels; $level++) {
+                $nested = [$nested];
+            }
+
+            $decoded = ['nested' => $nested] + $registration;
+
+            self::assertSame($parses, $this->webauthn->credential($decoded) !== null);
+            self::assertSame($parses, $this->webauthn->credential(json_encode($decoded, JSON_THROW_ON_ERROR)) !== null);
+        }
+    }
+
+    /**
      * Rows of `[credential]`: malformed WebAuthn responses, as JSON or decoded.
      *
      * @return iterable<string, array{0: \Closure(array<string, mixed>, array<string, mixed>): (array<array-key, mixed>|string)}>

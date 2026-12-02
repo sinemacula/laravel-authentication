@@ -163,6 +163,10 @@ final readonly class WebAuthn
      */
     public function credential(#[\SensitiveParameter] array|string $credential): ?PublicKeyCredential
     {
+        if (is_array($credential) && !self::isShallow($credential)) {
+            return null;
+        }
+
         $decoded = is_string($credential) ? json_decode($credential, true, self::MAX_DEPTH) : $credential;
         $parsed  = self::refusing(fn (): PublicKeyCredential => $this->serializer->denormalize($decoded, PublicKeyCredential::class, 'json'));
 
@@ -233,6 +237,28 @@ final readonly class WebAuthn
     private static function observed(AuthenticatorData $data): ObservedProperties
     {
         return new ObservedProperties($data->isUserPresent(), $data->isUserVerified(), $data->isBackupEligible(), $data->isBackedUp(), true);
+    }
+
+    /**
+     * Whether the decoded response nests no deeper than its JSON may.
+     *
+     * @param  array<array-key, mixed>  $value
+     * @param  int  $depth
+     * @return bool
+     */
+    private static function isShallow(array $value, int $depth = 1): bool
+    {
+        if ($depth >= self::MAX_DEPTH) {
+            return false;
+        }
+
+        foreach ($value as $item) {
+            if (is_array($item) && !self::isShallow($item, $depth + 1)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
