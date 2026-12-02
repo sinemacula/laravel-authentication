@@ -6,6 +6,7 @@ namespace Tests\Integration\ApiKeys;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Config\Repository as ConfigRepository;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Events\Dispatcher;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\DB;
@@ -144,6 +145,26 @@ final class ApiKeyServiceTest extends TestCase
         self::assertSame(self::MACHINE_IP, $events[0]->context->client->ip);
         self::assertNull($events[0]->context->method);
         self::assertStringNotContainsString($issued->key()->reveal(), serialize($events[0]));
+    }
+
+    /**
+     * An issued key's summary reads under strict models.
+     *
+     * @return void
+     */
+    public function testIssuesAKeyUnderStrictModels(): void
+    {
+        $machine = $this->seedMachine();
+
+        Model::preventAccessingMissingAttributes();
+
+        try {
+            $issued = $this->apiKeys()->issue($machine, $machine, ['reports'], 'Billing sync');
+        } finally {
+            Model::preventAccessingMissingAttributes(false);
+        }
+
+        self::assertSame([null, null, null, null], [$issued->summary->lastUsedAt, $issued->summary->rotatedAt, $issued->summary->replacedBy, $issued->summary->revokedAt]);
     }
 
     /**

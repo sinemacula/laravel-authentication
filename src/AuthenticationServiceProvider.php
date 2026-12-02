@@ -15,6 +15,7 @@ use Illuminate\Auth\Middleware\Authenticate as IlluminateAuthenticate;
 use Illuminate\Config\Repository as ConfigRepository;
 use Illuminate\Console\Events\CommandFinished;
 use Illuminate\Container\Container;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Hashing\Hasher;
@@ -522,9 +523,12 @@ final class AuthenticationServiceProvider extends ServiceProvider
                 return;
             }
 
+            // Before auth, so middleware ordered after it see the declaration.
+            $declared = [AuthenticatesRequests::class, SubstituteBindings::class];
+
             $kernel->prependToMiddlewarePriority(NoStore::class);
-            $kernel->addToMiddlewarePriorityBefore(SubstituteBindings::class, UseRefreshCredential::class);
-            $kernel->addToMiddlewarePriorityBefore(SubstituteBindings::class, UsePendingCredential::class);
+            $kernel->addToMiddlewarePriorityBefore($declared, UseRefreshCredential::class);
+            $kernel->addToMiddlewarePriorityBefore($declared, UsePendingCredential::class);
         });
     }
 

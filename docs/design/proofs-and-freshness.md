@@ -144,17 +144,18 @@ session holds; the token's claims and every freshness answer are worked out from
   derived with the new proof included. The refresh token and the deadlines are untouched, and the session row takes only
   its issuance guard, which no compare-and-swap reads, so a concurrent refresh's compare-and-swap is unaffected, and
   nothing is bound to the request. A proof refused before it is recorded writes nothing.
-- A step-up takes only an `additional_factor` or a `recovery_code`, accepted, made for `step_up`, no later than now and
-  no earlier than the session started (`proof_invalid`), bound to the session's owner, this guard and the session's key
-  (`proof_binding_mismatch`). A reauthentication runs an allowed, non-machine sign-in method under the `sign_in` limits
-  and the credential timebox, and the identity it verifies must be the session's owner (`invalid_credentials`
-  otherwise); its proof is `first_factor_reauthentication`, made now. Before the check, the session as stored must still
-  record the generation of the session given (`session_unknown` otherwise, reported with no session); its check on the
-  locked row is that the row is still the session verified, the same owner's and of the same generation, since a
-  session model that reissues a key could have put another session under it meanwhile (`session_unknown`, reported for
-  the session verified). The generation tells apart even a session of the same owner started in that same second,
-  whose token would otherwise carry its own further factors, `mfa` included, to a caller who proved only a password;
-  both comparisons read columns already loaded, with no query.
+- A step-up takes only an `additional_factor` or a `recovery_code`, accepted, made for `step_up` (or `enrollment` for an
+  `additional_factor`, the factor confirming its enrolment), no later than now and no earlier than the session started
+  (`proof_invalid`), bound to the session's owner, this guard and the session's key (`proof_binding_mismatch`). A
+  reauthentication runs an allowed, non-machine sign-in method under the `sign_in` limits and the credential timebox,
+  and the identity it verifies must be the session's owner (`invalid_credentials` otherwise); its proof is
+  `first_factor_reauthentication`, made now. Before the check, the session as stored must still record the generation of
+  the session given (`session_unknown` otherwise, reported with no session); its check on the locked row is that the row
+  is still the session verified, the same owner's and of the same generation, since a session model that reissues a key
+  could have put another session under it meanwhile (`session_unknown`, reported for the session verified). The
+  generation tells apart even a session of the same owner started in that same second, whose token would otherwise carry
+  its own further factors, `mfa` included, to a caller who proved only a password; both comparisons read columns already
+  loaded, with no query.
 - Freshness is `Contracts\FreshnessPolicy`'s: a requirement per operation and application (proof kinds, maximum age of 1
   to 86400 seconds, multifactor, phishing resistance), the stricter of the configured one and the caller's, and the
   newest proof meeting it. The default, `Freshness\ConfiguredFreshness`, reads `authentication.freshness` and a guard's

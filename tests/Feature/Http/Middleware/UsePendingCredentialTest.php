@@ -5,6 +5,8 @@ declare(strict_types = 1);
 namespace Tests\Feature\Http\Middleware;
 
 use Illuminate\Config\Repository as ConfigRepository;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Facades\Route;
@@ -15,6 +17,7 @@ use SineMacula\Laravel\Authentication\Facades\Auth;
 use SineMacula\Laravel\Authentication\Http\Middleware\UsePendingCredential;
 use SineMacula\Laravel\Authentication\Sessions\Enums\PendingAction;
 use Symfony\Component\HttpFoundation\Response;
+use Tests\Fixtures\Http\ReadDeclaredAction;
 use Tests\Integration\Fixtures\IntegrationIdentity;
 use Tests\TestCase;
 
@@ -101,6 +104,22 @@ final class UsePendingCredentialTest extends TestCase
         $this->getJson('/declared/value')->assertOk()->assertExactJson(['declared' => 'value:mfa.verify']);
 
         self::assertSame('admin', Auth::getDefaultDriver());
+    }
+
+    /**
+     * Through its alias, the declaration precedes a middleware ordered after
+     * authentication, even when listed after it.
+     *
+     * @return void
+     */
+    public function testTheAliasIsOrderedBeforeMiddlewareThatFollowAuthentication(): void
+    {
+        app(HttpKernel::class)->addToMiddlewarePriorityAfter(AuthenticatesRequests::class, ReadDeclaredAction::class);
+
+        Route::middleware([ReadDeclaredAction::class, 'authentication.pending:mfa.verify'])
+            ->get('/declared', static fn (): never => self::fail('The request was passed on.'));
+
+        $this->getJson('/declared')->assertOk()->assertExactJson(['action' => 'mfa.verify']);
     }
 
     /**

@@ -213,6 +213,30 @@ final class SessionStepUpTest extends TestCase
     }
 
     /**
+     * The further factor confirming an enrolment steps the session up, recorded
+     * for the enrolment.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAnEnrolmentsConfirmingFactorStepsTheSessionUp(): void
+    {
+        $signedIn = $this->signedIn();
+
+        $this->recordEvents([SteppedUp::class, AuthenticationFailed::class]);
+        $this->clockAt($this->now->addMinute());
+
+        $proof  = self::adapterProof($signedIn->identity, 'api', $signedIn->record->getKey(), Purpose::ENROLLMENT);
+        $result = $this->sessions()->stepUp($proof, self::requestClient());
+
+        self::assertTrue($result->isIssued());
+        self::assertSame(Purpose::ENROLLMENT->value, SessionProof::query()->where('kind', 'additional_factor')->sole()->purpose);
+        self::assertSame([SteppedUp::class], $this->recordedClasses());
+        self::assertSame(ProofKind::ADDITIONAL_FACTOR, $this->recordedEvent(SteppedUp::class)->kind);
+    }
+
+    /**
      * A step-up reports with the client given, never the guard's own request.
      *
      * @return void
@@ -374,6 +398,7 @@ final class SessionStepUpTest extends TestCase
             'an external reauthentication'    => [['kind' => ProofKind::EXTERNAL_REAUTHENTICATION], $invalid],
             'a sign-in purpose'               => [['purpose' => Purpose::SIGN_IN], $invalid],
             'a reauthentication purpose'      => [['purpose' => Purpose::REAUTHENTICATE], $invalid],
+            'a recovery code for enrolment'   => [['kind' => ProofKind::RECOVERY_CODE, 'purpose' => Purpose::ENROLLMENT], $invalid],
             'an evaluation not accepted'      => [['evaluation' => new Evaluation(false, true)], $invalid],
             'the recovery channel'            => [['channel' => ChannelKind::RECOVERY], $invalid],
             'a time after now'                => [['offset' => 1], $invalid],
