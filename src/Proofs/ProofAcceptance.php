@@ -16,7 +16,7 @@ use SineMacula\Laravel\Authentication\Support\IdentifierCoercion;
 
 /**
  * Decides whether an adapter's proof may satisfy a pending session or step a
- * session up.
+ * session up, either with the further factor confirming an enrolment.
  *
  * @author      Ben Carey <bdmc@sinemacula.co.uk>
  * @copyright   2026 Sine Macula Limited
@@ -43,10 +43,7 @@ final class ProofAcceptance
      */
     public static function forPendingSession(ProofResult $proof, EloquentSession&Model $session, string $guard, CarbonInterface $since, CarbonInterface $now): ?FailureReason
     {
-        $enrollment = $proof->kind === ProofKind::ADDITIONAL_FACTOR && $proof->binding->purpose === Purpose::ENROLLMENT;
-        $purpose    = $enrollment ? Purpose::ENROLLMENT : Purpose::SIGN_IN;
-
-        return self::invalid($proof, $purpose, $since, $now) ?? self::boundTo($proof, $session, $guard);
+        return self::invalid($proof, self::purpose($proof, Purpose::SIGN_IN), $since, $now) ?? self::boundTo($proof, $session, $guard);
     }
 
     /**
@@ -62,7 +59,22 @@ final class ProofAcceptance
      */
     public static function forSession(ProofResult $proof, EloquentSession&Model $session, string $guard, CarbonInterface $startedAt, CarbonInterface $now): ?FailureReason
     {
-        return self::invalid($proof, Purpose::STEP_UP, $startedAt, $now) ?? self::boundTo($proof, $session, $guard);
+        return self::invalid($proof, self::purpose($proof, Purpose::STEP_UP), $startedAt, $now) ?? self::boundTo($proof, $session, $guard);
+    }
+
+    /**
+     * The purpose the proof must be made for: an enrolment for the further
+     * factor confirming one, else the flow's own.
+     *
+     * @param  \SineMacula\Laravel\Authentication\Proofs\ProofResult  $proof
+     * @param  \SineMacula\Laravel\Authentication\Proofs\Enums\Purpose  $flow
+     * @return \SineMacula\Laravel\Authentication\Proofs\Enums\Purpose
+     */
+    private static function purpose(ProofResult $proof, Purpose $flow): Purpose
+    {
+        $enrollment = $proof->kind === ProofKind::ADDITIONAL_FACTOR && $proof->binding->purpose === Purpose::ENROLLMENT;
+
+        return $enrollment ? Purpose::ENROLLMENT : $flow;
     }
 
     /**
