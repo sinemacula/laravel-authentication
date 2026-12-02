@@ -538,7 +538,12 @@ use SineMacula\Laravel\Authentication\Http\ClientContext;
 // POST /passkeys/options, behind auth:api
 $identity = Auth::identity();
 
-return Auth::passkeys('api')->registrationOptions($identity, $identity->email, $identity->name);
+return Auth::passkeys('api')->registrationOptions(
+    $identity,
+    $identity->email,
+    ClientContext::fromRequest($request),
+    $identity->name,
+);
 
 // POST /passkeys, behind auth:api
 $input = $request->validate([
@@ -666,14 +671,17 @@ which rolls back whole, and its exception reaches the caller. The default, `Pass
 nothing and refuses nothing. When the factor package enables passkeys as a factor, its gate associates a new passkey in
 that same change, confirmed by the registration's own observed properties, and `register()`'s `PasskeyRegistration`
 carries the association in `factor`; a registration the factor package asked for on a session passes its binding to
-`registrationOptions($identity, $userName, binding: $binding)`, and the gate gets it back. The association may carry the
-factor package's completion of the registration in `completion`, opaque to this package: when the passkey now counts as
-a factor and leaves the session it was registered from short of one, the factor package judges that session again
-(`factorChanged()`) and hands back the judgement, with the pending credential for the client
-(`$registration->factor->completion`). A credential registered by another while the gate runs rolls the whole change
-back, the gate's work with it, and is answered `already_registered`, with no association. The gate is handed the
-registration's (or the removal's) `ClientContext` as a plain value, so a `satisfy()` or `factorRemoved()` it makes
-judges, reports and records that client.
+`registrationOptions($identity, $userName, $client, binding: $binding)`, and the gate gets it back. Before the options
+are issued the gate is asked whether the registration may start (`startingRegistration()`, with the client and the
+`pending:` credential given to `registrationOptions()`): a refusal throws and issues no challenge, so the device makes
+no credential the registration would then refuse, and a deadline it answers ends the challenge no later. It is best
+effort; the registration is judged again when it is stored. The association may carry the factor package's completion of
+the registration in `completion`, opaque to this package: when the passkey now counts as a factor and leaves the session
+it was registered from short of one, the factor package judges that session again (`factorChanged()`) and hands back the
+judgement, with the pending credential for the client (`$registration->factor->completion`). A credential registered by
+another while the gate runs rolls the whole change back, the gate's work with it, and is answered `already_registered`,
+with no association. The gate is handed the registration's (or the removal's) `ClientContext` as a plain value, so a
+`satisfy()` or `factorRemoved()` it makes judges, reports and records that client.
 
 `Auth::passkeys('api')->passkeys($identity)` lists the identity's passkeys for the relying party, oldest first, as
 `PasskeySummary` (id, name, transports, AAGUID, backup state, created and last used), never the credential id, public
@@ -707,12 +715,18 @@ every session. See `docs/design/passkeys.md`.
 ### Registering on a pending sign-in
 
 A passkey that is to become the factor a pending sign-in is waiting for (a bootstrap enrolment) is registered on that
-sign-in with its pending credential. Ask for the options with a binding for the pending session, then hand the
-credential `PendingCredential::extract()` read from the request to `register()`:
+sign-in with its pending credential. Ask for the options with a binding for the pending session and the credential
+`PendingCredential::extract()` read from the request, so the gate can judge the start, then hand it to `register()`:
 
 ```php
 $binding = new ProofBinding($identity, 'api', $pending->id, Purpose::ENROLLMENT);
-$options = Auth::passkeys('api')->registrationOptions($identity, $userName, binding: $binding);
+$options = Auth::passkeys('api')->registrationOptions(
+    $identity,
+    $userName,
+    ClientContext::fromRequest($request),
+    binding: $binding,
+    pending: PendingCredential::extract($request),
+);
 
 // Later, when the browser answers:
 $registration = Auth::passkeys('api')->register(
@@ -724,15 +738,15 @@ $registration = Auth::passkeys('api')->register(
 );
 ```
 
-Before the gate is asked, in the registration's transaction, the package proves that the credential names a live
-pending session of this identity on this guard and, because the challenge was bound, that it is the session the options
-were asked for; the identity's row and then the session's row are locked until the transaction ends. Anything else
-(the credential missing from the field, unknown, malformed, expired, revoked, already active, another identity's,
-another guard's, or another pending session of this identity) is `pending_invalid`, the same answer whichever it was,
-with the gate not asked, no passkey stored and no `PasskeyAdded`. A cookie application's client from outside its own
-site is `cross_site_request` before anything is read. Each is reported once, with `Failed` and `AuthenticationFailed`
-(the sign-in flow), carrying the client and never the credential. The challenge is used up either way, so a client that
-is refused asks for fresh options.
+Before the gate's `registering()` is asked, in the registration's transaction, the package proves that the credential
+names a live pending session of this identity on this guard and, because the challenge was bound, that it is the session
+the options were asked for; the identity's row and then the session's row are locked until the transaction ends.
+Anything else (the credential missing from the field, unknown, malformed, expired, revoked, already active, another
+identity's, another guard's, or another pending session of this identity) is `pending_invalid`, the same answer
+whichever it was, with the gate not asked, no passkey stored and no `PasskeyAdded`. A cookie application's client from
+outside its own site is `cross_site_request` before anything is read. Each is reported once, with `Failed` and
+`AuthenticationFailed` (the sign-in flow), carrying the client and never the credential. The challenge is used up either
+way, so a client that is refused asks for fresh options.
 
 The gate gets the credential as a `Secret` and the client, and completes the pending session's factor itself by calling
 `satisfy()` with them and the proof of the registration. `satisfy()` answers a refusal rather than throwing, and the

@@ -674,18 +674,23 @@ seam has a default that works alone.
 - Bind a `Contracts\PasskeyFactorGate` to take part in the passkeys' lifecycle: `registering()` is asked inside the
   transaction that inserts a new passkey and may associate it as a factor (`PasskeyFactorAssociation`, carried in the
   `PasskeyRegistration`'s `factor`), and `removing()` inside the one that deletes it; either may refuse by throwing,
-  which rolls the change back whole. Each is handed the `ClientContext` the registration or removal was given, and
-  `registering()` also the pending credential (a `Secret`, or `null`) of a registration made on a pending sign-in,
-  which the package has already proved names a live pending session of the identity (see [Registering on a pending
-  sign-in](signing-in.md#registering-on-a-pending-sign-in)): the gate completes that session's factor by calling
+  which rolls the change back whole. `startingRegistration()` is asked first, before `registrationOptions()` issues a
+  challenge, with the identity, the guard, the binding, the client and the pending credential: it throws to refuse, so
+  no credential is made for a registration the gate would refuse, or answers when its authority to register ends (`null`
+  for never), which cuts the challenge and the options' timeout short; it refuses when that is within
+  `PasskeyFactorGate::MIN_REGISTRATION_SECONDS` (30). It is best effort: `registering()` still judges the registration
+  itself, since the authority can change between the two. Each is handed the `ClientContext` the registration or removal
+  was given, and `registering()` also the pending credential (a `Secret`, or `null`) of a registration made on a pending
+  sign-in, which the package has already proved names a live pending session of the identity (see [Registering on a
+  pending sign-in](signing-in.md#registering-on-a-pending-sign-in)): the gate completes that session's factor by calling
   `satisfy()` itself, whose refusal is answered, not thrown, so a gate that requires the completion throws to roll the
-  registration back. A gate that associates a passkey as a factor from an active session calls
-  `factorChanged(..., FactorChangeMade::PASSKEY_FACTOR_REGISTERED, ...)`, and one that removes a passkey factor calls
-  `factorRemoved()`; each may hand its completion of the change (the judgement, with any pending credential) back to the
-  passkey service's caller, uninterpreted: as the association's `completion`
-  (`PasskeyRegistration::$factor->completion`), or as what `removing()` returns (`PasskeyRemoval::$completion`). A
-  change rolled back (a credential registered meanwhile, a passkey removed meanwhile) answers no completion. The
-  default, `Passkeys\NoPasskeyFactors`, associates nothing, completes nothing and refuses nothing.
+  registration back. A gate that associates a passkey as a factor from an active session calls `factorChanged(...,
+  FactorChangeMade::PASSKEY_FACTOR_REGISTERED, ...)`, and one that removes a passkey factor calls `factorRemoved()`;
+  each may hand its completion of the change (the judgement, with any pending credential) back to the passkey service's
+  caller, uninterpreted: as the association's `completion` (`PasskeyRegistration::$factor->completion`), or as what
+  `removing()` returns (`PasskeyRemoval::$completion`). A change rolled back (a credential registered meanwhile, a
+  passkey removed meanwhile) answers no completion. The default, `Passkeys\NoPasskeyFactors`, associates nothing,
+  completes nothing and refuses nothing.
 - Every failed check of one of this package's challenges reports `AuthenticationFailed` with the challenge's id
   (`challengeId`), the id the factor package's own per-attempt events carry, so both can be followed per challenge; the
   context is plain values the factor package reads as scalars (see [Events](events.md#events)).

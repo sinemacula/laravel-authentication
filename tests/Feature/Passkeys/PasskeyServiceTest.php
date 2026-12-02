@@ -145,7 +145,7 @@ final class PasskeyServiceTest extends TestCase
     public function testRegistrationOptionsAreStoredForTheIdentity(): void
     {
         $identity = $this->seedIdentity();
-        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
         self::assertTrue($options->expiresAt->equalTo($this->now->addMinutes(5)));
         self::assertSame(['id' => self::RP_ID, 'name' => 'Example'], $options->options['rp']);
@@ -175,7 +175,7 @@ final class PasskeyServiceTest extends TestCase
      */
     public function testADisplayNameIsShownWhenGiven(): void
     {
-        $options = Auth::passkeys('api')->registrationOptions($this->seedIdentity(), self::USER_NAME, 'Ada Lovelace');
+        $options = Auth::passkeys('api')->registrationOptions($this->seedIdentity(), self::USER_NAME, self::requestClient(), 'Ada Lovelace');
 
         self::assertSame('Ada Lovelace', ((array) $options->options['user'])['displayName']);
     }
@@ -211,7 +211,7 @@ final class PasskeyServiceTest extends TestCase
         $identity = $this->seedIdentity();
 
         try {
-            Auth::passkeys('api')->registrationOptions($identity, $userName, $displayName);
+            Auth::passkeys('api')->registrationOptions($identity, $userName, self::requestClient(), $displayName);
 
             self::fail('Expected a blank name to be refused.');
         } catch (\InvalidArgumentException $exception) {
@@ -236,7 +236,7 @@ final class PasskeyServiceTest extends TestCase
         $this->freshGuard();
         $this->recordEvents([PasskeyAdded::class]);
 
-        $options = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $options = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
         $result  = Auth::passkeys('api')->register($identity, $options->challengeId, $this->authenticator()->create($options->options), self::requestClient(), 'Work laptop');
         $summary = $result->passkey;
 
@@ -277,7 +277,7 @@ final class PasskeyServiceTest extends TestCase
     public function testARegistrationSummarisesThePasskeyUnderStrictModels(): void
     {
         $identity = $this->seedIdentity();
-        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
         Model::preventAccessingMissingAttributes();
 
@@ -304,7 +304,7 @@ final class PasskeyServiceTest extends TestCase
 
         $this->recordEvents([PasskeyAdded::class]);
 
-        $options = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $options = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
         Auth::passkeys('api')->register($identity, $options->challengeId, $this->authenticator()->create($options->options), new ClientContext('198.51.100.4', 'Agent/2'));
 
@@ -323,7 +323,7 @@ final class PasskeyServiceTest extends TestCase
     public function testARegistrationIsAcceptedAsJson(): void
     {
         $identity = $this->seedIdentity();
-        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
         $answer = (string) json_encode($this->authenticator()->create($options->options));
 
@@ -360,7 +360,7 @@ final class PasskeyServiceTest extends TestCase
     public function testANameIsStoredCleaned(?string $name, ?string $stored): void
     {
         $identity = $this->seedIdentity();
-        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
         $summary  = Auth::passkeys('api')->register($identity, $options->challengeId, $this->authenticator()->create($options->options), self::requestClient(), $name)->passkey;
 
         self::assertInstanceOf(PasskeySummary::class, $summary);
@@ -402,7 +402,7 @@ final class PasskeyServiceTest extends TestCase
 
         config()->set('app.key', 'base64:' . base64_encode(random_bytes(32)));
 
-        $options = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $options = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
         self::assertSame($first->user_handle, ((array) $options->options['user'])['id']);
         self::assertSame([['type' => 'public-key', 'id' => $first->credential_id, 'transports' => ['internal', 'hybrid']]], $options->options['excludeCredentials']);
@@ -411,7 +411,7 @@ final class PasskeyServiceTest extends TestCase
 
         self::assertSame([$first->user_handle], Passkey::query()->distinct()->pluck('user_handle')->all());
 
-        $other = Auth::passkeys('api')->registrationOptions($this->seedIdentity('grace@example.test'), self::USER_NAME);
+        $other = Auth::passkeys('api')->registrationOptions($this->seedIdentity('grace@example.test'), self::USER_NAME, self::requestClient());
 
         self::assertNotSame($first->user_handle, ((array) $other->options['user'])['id']);
         self::assertSame([], $other->options['excludeCredentials']);
@@ -432,7 +432,7 @@ final class PasskeyServiceTest extends TestCase
         $this->registerPasskey($identity);
 
         $first   = Passkey::query()->sole();
-        $options = Auth::passkeys('admin')->registrationOptions($identity, self::USER_NAME);
+        $options = Auth::passkeys('admin')->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
         self::assertSame($first->user_handle, ((array) $options->options['user'])['id']);
         self::assertSame([['type' => 'public-key', 'id' => $first->credential_id, 'transports' => ['internal', 'hybrid']]], $options->options['excludeCredentials']);
@@ -460,7 +460,7 @@ final class PasskeyServiceTest extends TestCase
 
         config()->set('auth.guards.admin.passkeys', ['id' => 'app.example.test']);
 
-        $options = Auth::passkeys('admin')->registrationOptions($identity, self::USER_NAME);
+        $options = Auth::passkeys('admin')->registrationOptions($identity, self::USER_NAME, self::requestClient());
         $handle  = ((array) $options->options['user'])['id'];
 
         self::assertNotSame($api->user_handle, $handle);
@@ -484,8 +484,8 @@ final class PasskeyServiceTest extends TestCase
     {
         $identity = $this->seedIdentity();
         $tablet   = new VirtualAuthenticator(self::ORIGIN);
-        $laptop   = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
-        $other    = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $laptop   = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
+        $other    = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
         Auth::passkeys('api')->register($identity, $laptop->challengeId, $this->authenticator()->create($laptop->options), self::requestClient());
         Auth::passkeys('api')->register($identity, $other->challengeId, $tablet->create($other->options), self::requestClient());
@@ -520,8 +520,16 @@ final class PasskeyServiceTest extends TestCase
         yield from [
             'an unknown id'       => [static fn (): string => '0192f6b2-0000-7000-8000-000000000001'],
             'not a UUID'          => [static fn (): string => 'challenge'],
-            'another identity\'s' => [static fn (self $test): string => Auth::passkeys('api')->registrationOptions($test->seedIdentity('grace@x.test'), 'grace')->challengeId],
-            'another guard\'s'    => [static fn (self $test, Identity $identity): string => Auth::passkeys('admin')->registrationOptions($identity, 'ada')->challengeId],
+            'another identity\'s' => [static fn (self $test): string => Auth::passkeys('api')->registrationOptions(
+                $test->seedIdentity('grace@x.test'),
+                'grace',
+                self::requestClient(),
+            )->challengeId],
+            'another guard\'s' => [static fn (self $test, Identity $identity): string => Auth::passkeys('admin')->registrationOptions(
+                $identity,
+                'ada',
+                self::requestClient(),
+            )->challengeId],
             'a sign-in challenge' => [static fn (): string => Auth::passkeys('api')->signInOptions(self::requestClient())->challengeId],
             'a factor challenge'  => [static function (self $test, Identity $identity): string {
                 $test->registerPasskey($identity, 'api', new VirtualAuthenticator);
@@ -545,7 +553,7 @@ final class PasskeyServiceTest extends TestCase
     {
         $identity = $this->seedIdentity();
         $id       = $challenge($this, $identity);
-        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
         $before   = PasskeyChallenge::query()->whereNull('consumed_at')->count();
         $stored   = Passkey::query()->count();
 
@@ -570,7 +578,7 @@ final class PasskeyServiceTest extends TestCase
     public function testAChallengeAnswersOneRegistration(): void
     {
         $identity = $this->seedIdentity();
-        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
         self::assertTrue(
             Auth::passkeys('api')->register($identity, $options->challengeId, $this->authenticator()->create($options->options), self::requestClient())->isRegistered(),
@@ -592,8 +600,8 @@ final class PasskeyServiceTest extends TestCase
     public function testAnExpiredChallengeIsRefused(): void
     {
         $identity = $this->seedIdentity();
-        $expired  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
-        $live     = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $expired  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
+        $live     = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
         self::freezeAt($this->now->addSeconds(299));
 
@@ -618,7 +626,7 @@ final class PasskeyServiceTest extends TestCase
     public function testAChallengeOfAnotherRelyingPartyIsRefused(): void
     {
         $identity = $this->seedIdentity();
-        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
         config()->set('auth.guards.api.passkeys', ['id' => 'app.example.test']);
 
@@ -641,9 +649,9 @@ final class PasskeyServiceTest extends TestCase
 
         $this->registerPasskey($identity);
 
-        $malformed = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
-        $foreign   = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
-        $assertion = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $malformed = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
+        $foreign   = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
+        $assertion = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
         $wrongOrigin         = new VirtualAuthenticator('https://evil.test');
         $assertionCredential = $this->authenticator()->get($this->signInOptions()->options);
@@ -683,7 +691,7 @@ final class PasskeyServiceTest extends TestCase
         $this->recordEvents([PasskeyAdded::class]);
 
         foreach ([$identity, $other] as $registrant) {
-            $options = Auth::passkeys('api')->registrationOptions($registrant, self::USER_NAME);
+            $options = Auth::passkeys('api')->registrationOptions($registrant, self::USER_NAME, self::requestClient());
 
             $answer = $this->authenticator()->create($options->options, id: $rawId);
 
@@ -759,7 +767,7 @@ final class PasskeyServiceTest extends TestCase
     public function testAnIdentityThatIsNotSavedIsRefused(): void
     {
         try {
-            Auth::passkeys('api')->registrationOptions(new IntegrationIdentity(['email' => 'new@example.test']), self::USER_NAME);
+            Auth::passkeys('api')->registrationOptions(new IntegrationIdentity(['email' => 'new@example.test']), self::USER_NAME, self::requestClient());
 
             self::fail('Expected an unsaved identity to be refused.');
         } catch (\LogicException $exception) {
@@ -780,7 +788,7 @@ final class PasskeyServiceTest extends TestCase
     {
         $machine = MachineClient::query()->create(['email' => 'robot@example.test']);
         $calls   = [
-            static fn (): mixed => Auth::passkeys('api')->registrationOptions($machine, 'robot'),
+            static fn (): mixed => Auth::passkeys('api')->registrationOptions($machine, 'robot', self::requestClient()),
             static fn (): mixed => Auth::passkeys('api')->register($machine, '0192f6b2-0000-7000-8000-000000000001', '{}', self::requestClient()),
             static fn (): mixed => self::factorCeremony(Auth::passkeys('api'), $machine),
             static fn (): mixed => Auth::passkeys('api')->verifyFactor(
@@ -822,7 +830,7 @@ final class PasskeyServiceTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('Passkeys can only belong to an Eloquent identity; ' . $identity::class . ' is not a model.');
 
-        Auth::passkeys('api')->registrationOptions($identity, 'ada');
+        Auth::passkeys('api')->registrationOptions($identity, 'ada', self::requestClient());
     }
 
     /**
@@ -838,7 +846,7 @@ final class PasskeyServiceTest extends TestCase
         config()->set('authentication.passkeys.relying_party.id', null);
 
         try {
-            Auth::passkeys('api')->registrationOptions($this->seedIdentity(), 'ada');
+            Auth::passkeys('api')->registrationOptions($this->seedIdentity(), 'ada', self::requestClient());
 
             self::fail('Expected the relying party to fail closed.');
         } catch (\InvalidArgumentException $exception) {
@@ -1535,7 +1543,7 @@ final class PasskeyServiceTest extends TestCase
         $this->recordEvents([PasskeyAdded::class, PasskeyUsed::class, PasskeyRemoved::class]);
 
         DB::transaction(function () use ($identity, $guard, $passkeys, $swapped, $last): void {
-            $registration = $passkeys->registrationOptions($identity, self::USER_NAME);
+            $registration = $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient());
             $registered   = $passkeys->register($identity, $registration->challengeId, $this->authenticator()->create($registration->options), self::requestClient());
 
             $guard->setDispatcher($swapped);
@@ -1576,13 +1584,13 @@ final class PasskeyServiceTest extends TestCase
         $other    = $this->seedIdentity('grace@example.test');
         $passkeys = Auth::passkeys('api');
 
-        $passkeys->registrationOptions($identity, self::USER_NAME, binding: new ProofBinding($identity, 'api', 'pending-1', Purpose::ENROLLMENT));
+        $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient(), binding: new ProofBinding($identity, 'api', 'pending-1', Purpose::ENROLLMENT));
 
         self::assertSame(['pending-1', 'enrollment'], [PasskeyChallenge::query()->sole()->session_id, PasskeyChallenge::query()->sole()->binding_purpose]);
 
         PasskeyChallenge::query()->delete();
 
-        $passkeys->registrationOptions($identity, self::USER_NAME);
+        $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
         self::assertSame([null, null], [PasskeyChallenge::query()->sole()->session_id, PasskeyChallenge::query()->sole()->binding_purpose]);
 
@@ -1594,13 +1602,15 @@ final class PasskeyServiceTest extends TestCase
             new ProofBinding($identity, 'api', str_repeat('s', 256), Purpose::ENROLLMENT),
         ];
 
-        self::assertNotNull($passkeys->registrationOptions($identity, self::USER_NAME, binding: new ProofBinding($identity, 'api', str_repeat('s', 255), Purpose::ENROLLMENT)));
+        $longest = new ProofBinding($identity, 'api', str_repeat('s', 255), Purpose::ENROLLMENT);
+
+        self::assertNotNull($passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient(), binding: $longest));
 
         PasskeyChallenge::query()->latest('id')->firstOrFail()->delete();
 
         foreach ($bindings as $binding) {
             try {
-                $passkeys->registrationOptions($identity, self::USER_NAME, binding: $binding);
+                $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient(), binding: $binding);
 
                 self::fail('A binding that does not name this identity, guard and a session was taken.');
             } catch (\InvalidArgumentException $exception) {
@@ -1629,7 +1639,8 @@ final class PasskeyServiceTest extends TestCase
         $this->authenticator()->backedUp = false;
 
         $passkeys = Auth::passkeys('api');
-        $options  = $passkeys->registrationOptions($identity, self::USER_NAME, binding: new ProofBinding($identity, 'api', 'pending-1', Purpose::ENROLLMENT));
+        $binding  = new ProofBinding($identity, 'api', 'pending-1', Purpose::ENROLLMENT);
+        $options  = $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient(), binding: $binding);
         $answer   = $this->authenticator()->create($options->options);
 
         $this->recordEvents([PasskeyAdded::class]);
@@ -1654,6 +1665,106 @@ final class PasskeyServiceTest extends TestCase
     }
 
     /**
+     * The factor gate is asked before registration options are issued, with the
+     * client given, and its deadline cuts the challenge and the options'
+     * timeout short.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testTheFactorGateStartsARegistrationAndItsDeadlineCutsItShort(): void
+    {
+        $identity = $this->seedIdentity();
+        $gate     = new RecordingPasskeyFactorGate(onStarting: fn (): CarbonImmutable => $this->now->addSeconds(90));
+        $binding  = new ProofBinding($identity, 'api', 'pending-1', Purpose::ENROLLMENT);
+        $pending  = new Secret('pending.secret');
+
+        app()->instance(PasskeyFactorGate::class, $gate);
+
+        $passkeys = Auth::passkeys('api');
+        $given    = $passkeys->registrationOptions($identity, self::USER_NAME, new ClientContext('198.51.100.4', 'Agent/2'), binding: $binding, pending: $pending);
+        $default  = $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient());
+
+        self::assertTrue($given->expiresAt->equalTo($this->now->addSeconds(90)));
+        self::assertSame(90000, $given->options['timeout']);
+        self::assertTrue(PasskeyChallenge::query()->findOrFail($given->challengeId)->expires_at->equalTo($this->now->addSeconds(90)));
+        self::assertCount(2, $gate->starts);
+        $first = $gate->starts[0];
+
+        self::assertSame([$identity, 'api', $binding, $pending], [$first['identity'], $first['application'], $first['binding'], $first['pending']]);
+        self::assertSame(['198.51.100.4', 'Agent/2'], [$first['client']->ip, $first['client']->userAgent]);
+        self::assertSame([null, null], [$gate->starts[1]['binding'], $gate->starts[1]['pending']]);
+        self::assertEquals(self::requestClient(), $gate->starts[1]['client']);
+        self::assertSame(90000, $default->options['timeout']);
+    }
+
+    /**
+     * A gate that refuses to start a registration throws, and no challenge is
+     * issued.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAGateThatRefusesToStartARegistrationIssuesNothing(): void
+    {
+        $identity = $this->seedIdentity();
+
+        app()->instance(PasskeyFactorGate::class, new RecordingPasskeyFactorGate(onStarting: static function (): never {
+            throw new \RuntimeException('Step up first.');
+        }));
+
+        try {
+            Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
+
+            self::fail('The refusal did not reach the caller.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame('Step up first.', $exception->getMessage());
+        }
+
+        self::assertSame(0, PasskeyChallenge::query()->count());
+    }
+
+    /**
+     * A gate is never asked to start a registration its binding refuses, nor
+     * handed a pending credential that could not be read, and a deadline it
+     * answers that has passed issues nothing.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAGateIsAskedOnlyAboutAStartItCanJudge(): void
+    {
+        $identity = $this->seedIdentity();
+        $gate     = new RecordingPasskeyFactorGate(onStarting: fn (): CarbonImmutable => $this->now);
+        $passkeys = Auth::passkeys('api');
+
+        app()->instance(PasskeyFactorGate::class, $gate);
+
+        try {
+            $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient(), binding: new ProofBinding($identity, 'admin', 'pending-1', Purpose::ENROLLMENT));
+
+            self::fail('A binding to another guard was accepted.');
+        } catch (\InvalidArgumentException) {
+            self::assertCount(0, $gate->starts);
+        }
+
+        try {
+            $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient(), pending: FailureReason::PENDING_INVALID);
+
+            self::fail('A passed deadline issued options.');
+        } catch (\LogicException $exception) {
+            self::assertSame('A passkey factor gate answered a registration deadline that has passed.', $exception->getMessage());
+        }
+
+        self::assertCount(1, $gate->starts);
+        self::assertNull($gate->starts[0]['pending']);
+        self::assertSame(0, PasskeyChallenge::query()->count());
+    }
+
+    /**
      * A gate that refuses a registration throws, and nothing is stored or
      * reported.
      *
@@ -1672,7 +1783,7 @@ final class PasskeyServiceTest extends TestCase
         }));
 
         $passkeys = Auth::passkeys('api');
-        $options  = $passkeys->registrationOptions($identity, self::USER_NAME);
+        $options  = $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient());
         $answer   = $this->authenticator()->create($options->options);
 
         $this->recordEvents([PasskeyAdded::class]);
@@ -1707,12 +1818,12 @@ final class PasskeyServiceTest extends TestCase
         app()->instance(PasskeyFactorGate::class, $gate);
 
         $passkeys = Auth::passkeys('api');
-        $first    = $passkeys->registrationOptions($identity, self::USER_NAME);
+        $first    = $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient());
         $answer   = $this->authenticator()->create($first->options);
 
         self::assertTrue($passkeys->register($identity, $first->challengeId, $answer, self::requestClient())->isRegistered());
 
-        $again = $passkeys->registrationOptions($identity, self::USER_NAME);
+        $again = $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient());
         $copy  = $this->authenticator()->create($again->options, id: VirtualAuthenticator::decode($this->authenticator()->lastCredentialId()));
 
         self::assertSame(PasskeyRegistrationStatus::ALREADY_REGISTERED, $passkeys->register($identity, $again->challengeId, $copy, self::requestClient())->status);
@@ -1768,7 +1879,7 @@ final class PasskeyServiceTest extends TestCase
 
         $passkeys = Auth::passkeys('api');
         $guard    = Auth::guard('api');
-        $options  = $passkeys->registrationOptions($identity, self::USER_NAME);
+        $options  = $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient());
         $answer   = $this->authenticator()->create($options->options);
 
         $this->recordEvents([PasskeyAdded::class, Login::class]);
@@ -1784,7 +1895,7 @@ final class PasskeyServiceTest extends TestCase
 
         $duplicate['insert'] = false;
 
-        $options = $passkeys->registrationOptions($identity, self::USER_NAME);
+        $options = $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
         self::assertSame(
             'factor-1',
@@ -1839,7 +1950,7 @@ final class PasskeyServiceTest extends TestCase
         app()->instance(PasskeyFactorGate::class, new RecordingPasskeyFactorGate($registering));
 
         $passkeys = Auth::passkeys('api');
-        $options  = $passkeys->registrationOptions($identity, self::USER_NAME);
+        $options  = $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient());
         $answer   = $this->authenticator()->create($options->options);
 
         $this->recordEvents([PasskeyAdded::class, SessionReturnedToPending::class]);
@@ -1854,7 +1965,7 @@ final class PasskeyServiceTest extends TestCase
 
         $duplicate['insert'] = false;
 
-        $options      = $passkeys->registrationOptions($identity, self::USER_NAME);
+        $options      = $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient());
         $registration = $passkeys->register($identity, $options->challengeId, $this->authenticator()->create($options->options), self::requestClient());
         $judgement    = $registration->factor?->completion;
 
@@ -2318,7 +2429,7 @@ final class PasskeyServiceTest extends TestCase
         app()->instance(PasskeyFactorGate::class, $gate);
 
         $passkeys     = Auth::passkeys('api');
-        $options      = $passkeys->registrationOptions($identity, self::USER_NAME);
+        $options      = $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient());
         $registration = $passkeys->register($identity, $options->challengeId, $this->authenticator()->create($options->options), $client, 'Laptop');
 
         self::assertTrue($registration->isRegistered());
@@ -2794,7 +2905,7 @@ final class PasskeyServiceTest extends TestCase
     private function bootstrapCeremony(IntegrationIdentity $identity, ?string $sessionId): array
     {
         $binding = $sessionId === null ? null : new ProofBinding($identity, 'api', $sessionId, Purpose::ENROLLMENT);
-        $options = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, null, $binding);
+        $options = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient(), null, $binding);
 
         return [$options->challengeId, $this->authenticator()->create($options->options)];
     }

@@ -104,7 +104,7 @@ final class ReplicaPasskeysTest extends TestCase
     public function testALaterRegistrationSeesThePasskeyOnlyThePrimaryHolds(): void
     {
         $identity = $this->registered();
-        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
         self::assertCount(1, (array) $options->options['excludeCredentials']);
         self::assertSame(DB::connection(self::PRIMARY_CONNECTION)->table('passkeys')->value('user_handle'), ((array) $options->options['user'])['id']);

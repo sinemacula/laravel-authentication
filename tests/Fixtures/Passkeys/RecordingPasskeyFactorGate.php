@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace Tests\Fixtures\Passkeys;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use SineMacula\Laravel\Authentication\Contracts\Identity;
 use SineMacula\Laravel\Authentication\Contracts\PasskeyFactorGate;
@@ -18,6 +19,13 @@ use SineMacula\Laravel\Authentication\Secrets\Secret;
  * Passkey factor gate that keeps what it was asked, answers as scripted and
  * refuses to run outside a storage transaction.
  *
+ * @phpstan-type Start array{
+ *     identity: \SineMacula\Laravel\Authentication\Contracts\Identity,
+ *     application: string,
+ *     binding: ?\SineMacula\Laravel\Authentication\Proofs\ProofBinding,
+ *     client: \SineMacula\Laravel\Authentication\Http\ClientContext,
+ *     pending: ?\SineMacula\Laravel\Authentication\Secrets\Secret,
+ * }
  * @phpstan-type Registration array{
  *     identity: \SineMacula\Laravel\Authentication\Contracts\Identity,
  *     application: string,
@@ -47,6 +55,9 @@ use SineMacula\Laravel\Authentication\Secrets\Secret;
  */
 final class RecordingPasskeyFactorGate implements PasskeyFactorGate
 {
+    /** @var list<Start> Every registration it was asked to start, in order. */
+    public array $starts = [];
+
     /** @var list<Registration> Every registration it was asked about, in order. */
     public array $registrations = [];
 
@@ -58,6 +69,7 @@ final class RecordingPasskeyFactorGate implements PasskeyFactorGate
      *
      * @param  ?Scripted  $onRegistering
      * @param  ?\Closure(string, string): ?object  $onRemoving
+     * @param  ?\Closure(): ?\Carbon\CarbonImmutable  $onStarting
      */
     public function __construct(
 
@@ -66,7 +78,28 @@ final class RecordingPasskeyFactorGate implements PasskeyFactorGate
 
         /** Runs on a removal, before it goes ahead, and answers its completion. */
         private readonly ?\Closure $onRemoving = null,
+
+        /** Answers a registration's start, or refuses it, in place of no deadline. */
+        private readonly ?\Closure $onStarting = null,
     ) {}
+
+    /**
+     * Keep the start and answer it as scripted.
+     *
+     * @param  \SineMacula\Laravel\Authentication\Contracts\Identity  $identity
+     * @param  string  $application
+     * @param  ?\SineMacula\Laravel\Authentication\Proofs\ProofBinding  $binding
+     * @param  \SineMacula\Laravel\Authentication\Http\ClientContext  $client
+     * @param  ?\SineMacula\Laravel\Authentication\Secrets\Secret  $pending
+     * @return ?\Carbon\CarbonImmutable
+     */
+    #[\Override]
+    public function startingRegistration(Identity $identity, string $application, ?ProofBinding $binding, ClientContext $client, ?Secret $pending): ?CarbonImmutable
+    {
+        $this->starts[] = ['identity' => $identity, 'application' => $application, 'binding' => $binding, 'client' => $client, 'pending' => $pending];
+
+        return $this->onStarting === null ? null : ($this->onStarting)();
+    }
 
     /**
      * Keep the registration and answer it as scripted.

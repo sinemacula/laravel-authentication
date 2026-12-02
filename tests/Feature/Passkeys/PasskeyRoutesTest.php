@@ -212,7 +212,7 @@ final class PasskeyRoutesTest extends TestCase
 
         assert($identity instanceof IntegrationIdentity);
 
-        return response()->json(Auth::passkeys('api')->registrationOptions($identity, $identity->email));
+        return response()->json(Auth::passkeys('api')->registrationOptions($identity, $identity->email, self::requestClient()));
     }
 
     /**

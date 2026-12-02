@@ -112,7 +112,7 @@ final class PasskeyFactorChangesTest extends TestCase
 
         DB::beginTransaction();
 
-        $options = $passkeys->registrationOptions($identity, self::USER_NAME);
+        $options = $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
         self::assertSame(
             'factor-1',
@@ -126,7 +126,7 @@ final class PasskeyFactorChangesTest extends TestCase
         Event::assertNotDispatched(PasskeyAdded::class);
 
         $registered = DB::transaction(function () use ($passkeys, $identity): bool {
-            $options = $passkeys->registrationOptions($identity, self::USER_NAME);
+            $options = $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
             return $passkeys->register($identity, $options->challengeId, $this->authenticator()->create($options->options), self::requestClient())->isRegistered();
         });

@@ -230,8 +230,8 @@ final class ConcurrentPasskeyTest extends TestCase
         $other    = $this->seedIdentity('grace@example.test');
         $rawId    = random_bytes(32);
 
-        $mine   = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
-        $theirs = Auth::passkeys('api')->registrationOptions($other, 'grace@example.test');
+        $mine   = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
+        $theirs = Auth::passkeys('api')->registrationOptions($other, 'grace@example.test', self::requestClient());
 
         $myAnswer    = $this->authenticator()->create($mine->options, id: $rawId);
         $theirAnswer = (new VirtualAuthenticator(self::ORIGIN))->create($theirs->options, id: $rawId);
@@ -274,7 +274,8 @@ final class ConcurrentPasskeyTest extends TestCase
         self::assertNotNull($pending->credential);
 
         $credential = $pending->credential;
-        $options    = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, null, new ProofBinding($identity, 'api', $pending->pending->id, Purpose::ENROLLMENT));
+        $binding    = new ProofBinding($identity, 'api', $pending->pending->id, Purpose::ENROLLMENT);
+        $options    = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient(), null, $binding);
         $answer     = $this->authenticator()->create($options->options);
 
         [$first, $second] = $this->race(

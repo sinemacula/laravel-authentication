@@ -43,6 +43,7 @@ final class NoPasskeyFactorsTest extends TestCase
 
         $identity->shouldNotReceive('getAuthIdentifier');
 
+        self::assertNull($gate->startingRegistration($identity, 'api', null, $client, new Secret('key.secret')));
         self::assertNull($gate->registering($identity, 'api', $passkey, null, 'Laptop', $client, null));
         self::assertNull($gate->registering($identity, 'api', $passkey, null, 'Laptop', $client, new Secret('key.secret')));
 

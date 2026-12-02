@@ -83,7 +83,7 @@ trait InteractsWithPasskeys
     protected function registerPasskey(Identity $identity, string $guard = 'api', ?VirtualAuthenticator $authenticator = null): PasskeySummary
     {
         $passkeys = Auth::passkeys($guard);
-        $options  = $passkeys->registrationOptions($identity, self::USER_NAME);
+        $options  = $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient());
         $summary  = $passkeys->register(
             $identity,
             $options->challengeId,
