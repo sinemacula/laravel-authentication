@@ -306,6 +306,27 @@ final class WebAuthnTest extends TestCase
     }
 
     /**
+     * An Android app's origin, once listed, registers and asserts as a web
+     * origin does; unlisted, it is refused.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAListedAndroidAppOriginRunsTheCeremonies(): void
+    {
+        $app           = 'android:apk-key-hash:' . VirtualAuthenticator::encode(hash('sha256', 'signing certificate', true));
+        $authenticator = new VirtualAuthenticator($app);
+        $options       = $this->creation();
+
+        self::assertNull($this->webauthn->register($this->rp, $options, $this->parsed($authenticator->create($options))));
+
+        $this->rp = self::relyingParty([self::ORIGIN, $app]);
+
+        self::assertNotNull($this->asserted($authenticator, $this->registered($authenticator, 'handle-bytes'), null));
+    }
+
+    /**
      * Rows of `[change]`: what makes a registration response fail its ceremony.
      *
      * @return iterable<string, array{0: \Closure(\Tests\Fixtures\Passkeys\VirtualAuthenticator): void}>

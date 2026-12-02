@@ -26,6 +26,9 @@ final readonly class RelyingParty
     /** @var string Pattern of an origin: a scheme, a host and an optional port, nothing else. */
     private const string ORIGIN_PATTERN = '/^(https?):\/\/([^:\/?#]+)(?::([1-9][0-9]{0,4}))?$/D';
 
+    /** @var string Pattern of an Android app's origin: the base64url SHA-256 of its signing certificate. */
+    private const string ANDROID_PATTERN = '/^android:apk-key-hash:[A-Za-z0-9_-]{43}$/D';
+
     /** @var string Host name a plain `http` origin may name, for development. */
     private const string LOCALHOST = 'localhost';
 
@@ -92,7 +95,7 @@ final readonly class RelyingParty
 
     /**
      * Validate the origins: a non-empty list of exact origins on the relying
-     * party id or its subdomains.
+     * party id or its subdomains, or of Android apps.
      *
      * @param  string  $guard
      * @param  string  $id
@@ -103,14 +106,15 @@ final readonly class RelyingParty
      */
     private static function origins(string $guard, string $id, mixed $origins): array
     {
-        $expected = 'a non-empty list of exact lower-case origins, each `https://host[:port]` (or `http://localhost[:port]`) on the relying party id or a subdomain of it';
+        $expected = 'a non-empty list of exact lower-case origins, each `https://host[:port]` (or `http://localhost[:port]`)'
+            . ' on the relying party id or a subdomain of it, or `android:apk-key-hash:<hash>`';
 
         if (!is_array($origins) || $origins === [] || !array_is_list($origins)) {
             throw new \InvalidArgumentException(self::message($guard, 'origins', $expected));
         }
 
         foreach ($origins as $origin) {
-            if (!is_string($origin) || !self::isOrigin($origin, $id)) {
+            if (!is_string($origin) || (!self::isOrigin($origin, $id) && preg_match(self::ANDROID_PATTERN, $origin) !== 1)) {
                 throw new \InvalidArgumentException(self::message($guard, 'origins', $expected));
             }
         }
