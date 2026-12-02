@@ -327,10 +327,14 @@ final readonly class ApiKeyService
         $key    = new ApiKey;
 
         $key->forceFill($row + [
-            'id'          => $id ?? Str::uuid7()->toString(),
-            'secret_hash' => ApiKeyToken::digest($secret),
-            'created_at'  => $now,
-            'updated_at'  => $now,
+            'id'           => $id ?? Str::uuid7()->toString(),
+            'secret_hash'  => ApiKeyToken::digest($secret),
+            'last_used_at' => null,
+            'rotated_at'   => null,
+            'replaced_by'  => null,
+            'revoked_at'   => null,
+            'created_at'   => $now,
+            'updated_at'   => $now,
         ]);
 
         for ($attempt = 1; $attempt <= self::ISSUE_ATTEMPTS; $attempt++) {

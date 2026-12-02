@@ -129,6 +129,7 @@ final class PasskeyCredentials
             'backup_state'         => $record->backupStatus   === true,
             'uv_initialized'       => $record->uvInitialized  === true,
             'name'                 => $name,
+            'last_used_at'         => null,
             'created_at'           => $now,
             'updated_at'           => $now,
         ]);
