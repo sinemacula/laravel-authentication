@@ -538,7 +538,12 @@ use SineMacula\Laravel\Authentication\Http\ClientContext;
 // POST /passkeys/options, behind auth:api
 $identity = Auth::identity();
 
-return Auth::passkeys('api')->registrationOptions($identity, $identity->email, $identity->name);
+return Auth::passkeys('api')->registrationOptions(
+    $identity,
+    $identity->email,
+    ClientContext::fromRequest($request),
+    $identity->name,
+);
 
 // POST /passkeys, behind auth:api
 $input = $request->validate([
@@ -666,13 +671,13 @@ which rolls back whole, and its exception reaches the caller. The default, `Pass
 nothing and refuses nothing. When the factor package enables passkeys as a factor, its gate associates a new passkey in
 that same change, confirmed by the registration's own observed properties, and `register()`'s `PasskeyRegistration`
 carries the association in `factor`; a registration the factor package asked for on a session passes its binding to
-`registrationOptions($identity, $userName, binding: $binding)`, and the gate gets it back. Before the options are issued
-the gate is asked whether the registration may start (`startingRegistration()`, with the `client:` and `pending:` given
-to `registrationOptions()`, or the request's client): a refusal throws and issues no challenge, so the device makes no
-credential the registration would then refuse, and a deadline it answers ends the challenge no later. It is best effort;
-the registration is judged again when it is stored. The association may carry the factor package's completion of the
-registration in `completion`, opaque to this package: when the passkey now counts as a factor and leaves the session it
-was registered from short of one, the factor package judges that session again (`factorChanged()`) and hands back the
+`registrationOptions($identity, $userName, $client, binding: $binding)`, and the gate gets it back. Before the options
+are issued the gate is asked whether the registration may start (`startingRegistration()`, with the client and the
+`pending:` credential given to `registrationOptions()`): a refusal throws and issues no challenge, so the device makes
+no credential the registration would then refuse, and a deadline it answers ends the challenge no later. It is best
+effort; the registration is judged again when it is stored. The association may carry the factor package's completion of
+the registration in `completion`, opaque to this package: when the passkey now counts as a factor and leaves the session
+it was registered from short of one, the factor package judges that session again (`factorChanged()`) and hands back the
 judgement, with the pending credential for the client (`$registration->factor->completion`). A credential registered by
 another while the gate runs rolls the whole change back, the gate's work with it, and is answered `already_registered`,
 with no association. The gate is handed the registration's (or the removal's) `ClientContext` as a plain value, so a
@@ -718,6 +723,7 @@ $binding = new ProofBinding($identity, 'api', $pending->id, Purpose::ENROLLMENT)
 $options = Auth::passkeys('api')->registrationOptions(
     $identity,
     $userName,
+    ClientContext::fromRequest($request),
     binding: $binding,
     pending: PendingCredential::extract($request),
 );

@@ -396,7 +396,7 @@ final class PasskeyCredentialsTest extends TestCase
         $passkeys = Auth::passkeys('api');
 
         self::assertSame([], $passkeys->passkeys($other));
-        self::assertSame([], $passkeys->registrationOptions($other, self::USER_NAME)->options['excludeCredentials']);
+        self::assertSame([], $passkeys->registrationOptions($other, self::USER_NAME, self::requestClient())->options['excludeCredentials']);
         self::assertNull($passkeys->factorOptions($other, self::factorBinding($other), Passkey::query()->pluck('credential_id')->all()));
         self::assertFalse($passkeys->remove($other, $passkey->id, self::requestClient())->isRemoved());
         self::assertSame(1, DB::table('passkeys')->where('id', $passkey->id)->count());
@@ -434,7 +434,7 @@ final class PasskeyCredentialsTest extends TestCase
 
         self::assertNull(PasskeyCredentials::find($this->rp(), $raw));
         self::assertSame([], $passkeys->passkeys($identity));
-        self::assertSame([], $passkeys->registrationOptions($identity, self::USER_NAME)->options['excludeCredentials']);
+        self::assertSame([], $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient())->options['excludeCredentials']);
         self::assertNull($passkeys->factorOptions($identity, self::factorBinding($identity), Passkey::query()->pluck('credential_id')->all()));
         self::assertFalse($passkeys->remove($identity, $passkey->id, self::requestClient())->isRemoved());
         self::assertSame(1, DB::table('passkeys')->count());

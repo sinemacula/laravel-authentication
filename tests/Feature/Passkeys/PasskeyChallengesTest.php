@@ -498,7 +498,7 @@ final class PasskeyChallengesTest extends TestCase
 
         $owner    = self::namedIdentity(self::NAMED);
         $passkeys = Auth::passkeys('api');
-        $options  = $passkeys->registrationOptions($owner, self::USER_NAME);
+        $options  = $passkeys->registrationOptions($owner, self::USER_NAME, self::requestClient());
         $answer   = $this->authenticator()->create($options->options);
 
         self::assertColumnFolds('passkey_challenges', 'authenticatable_id', $folded);
@@ -615,7 +615,7 @@ final class PasskeyChallengesTest extends TestCase
         self::addLookAlikeGuard();
 
         $identity = $this->seedIdentity();
-        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
         $answer   = $this->authenticator()->create($options->options);
 
         self::assertColumnFolds('passkey_challenges', 'guard', 'API');

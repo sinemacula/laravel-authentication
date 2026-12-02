@@ -66,14 +66,13 @@ final readonly class PasskeyService
 
     /**
      * Hand out the options of a registration ceremony for the identity, once
-     * the factor gate lets it start with the client given (else the request's),
-     * ending by the gate's deadline.
+     * the factor gate lets it start, ending by the gate's deadline.
      *
      * @param  \SineMacula\Laravel\Authentication\Contracts\Identity  $identity
      * @param  string  $userName
+     * @param  \SineMacula\Laravel\Authentication\Http\ClientContext  $client
      * @param  ?string  $displayName
      * @param  ?\SineMacula\Laravel\Authentication\Proofs\ProofBinding  $binding
-     * @param  ?\SineMacula\Laravel\Authentication\Http\ClientContext  $client
      * @param  \SineMacula\Laravel\Authentication\Events\Enums\FailureReason|\SineMacula\Laravel\Authentication\Secrets\Secret|null  $pending
      * @return \SineMacula\Laravel\Authentication\Passkeys\CeremonyOptions
      *
@@ -87,9 +86,9 @@ final readonly class PasskeyService
     public function registrationOptions(
         Identity $identity,
         string $userName,
+        ClientContext $client,
         ?string $displayName = null,
         ?ProofBinding $binding = null,
-        ?ClientContext $client = null,
         #[\SensitiveParameter] FailureReason|Secret|null $pending = null,
     ): CeremonyOptions {
         $owner = PasskeyOwner::of($identity);
@@ -103,7 +102,7 @@ final readonly class PasskeyService
         }
 
         $presented = $pending instanceof Secret ? $pending : null;
-        $until     = $this->gate()->startingRegistration($owner, $rp->guard, $binding, $client ?? $this->context->client(), $presented);
+        $until     = $this->gate()->startingRegistration($owner, $rp->guard, $binding, $client, $presented);
 
         $passkeys = PasskeyCredentials::of($rp, $owner);
         $handle   = $passkeys === [] ? random_bytes(self::RANDOM_BYTES) : PasskeyCredentials::userHandle($passkeys[0]);

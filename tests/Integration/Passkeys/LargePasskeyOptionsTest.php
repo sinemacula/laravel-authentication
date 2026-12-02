@@ -77,7 +77,7 @@ final class LargePasskeyOptionsTest extends TestCase
     public function testRegistrationOptionsLongerThanATextColumnAreStoredAndAnswered(): void
     {
         $identity = $this->withPasskeys(self::PASSKEYS);
-        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
 
         self::assertCount(self::PASSKEYS, (array) $options->options['excludeCredentials']);
         self::assertGreaterThan(self::TEXT_BYTES, $this->storedBytes($options->challengeId));
@@ -141,7 +141,7 @@ final class LargePasskeyOptionsTest extends TestCase
         $passkeys = Auth::passkeys('api');
 
         for ($i = 0; $i < $count; $i++) {
-            $options  = $passkeys->registrationOptions($identity, self::USER_NAME);
+            $options  = $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient());
             $response = $this->authenticator()->create($options->options, self::LONGEST_CREDENTIAL_ID);
 
             self::assertTrue($passkeys->register($identity, $options->challengeId, $response, self::requestClient(), 'Laptop')->isRegistered());

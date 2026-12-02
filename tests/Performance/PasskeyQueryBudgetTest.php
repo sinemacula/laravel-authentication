@@ -73,7 +73,7 @@ final class PasskeyQueryBudgetTest extends PerformanceContractTestCase
         $identity = $this->seedIdentity();
         $passkeys = Auth::passkeys('api');
 
-        $options = $this->assertQueryBudget(1, 1, static fn (): CeremonyOptions => $passkeys->registrationOptions($identity, self::USER_NAME));
+        $options = $this->assertQueryBudget(1, 1, static fn (): CeremonyOptions => $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient()));
         $answer  = $this->authenticator()->create($options->options);
 
         self::assertTrue(

@@ -84,7 +84,7 @@ final class PasskeyOutcomesTest extends TestCase
     public function testARegistrationAnswersThePasskeyItStored(): void
     {
         $identity = $this->seedIdentity();
-        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
         $result   = Auth::passkeys('api')->register($identity, $options->challengeId, $this->authenticator()->create($options->options), self::requestClient(), 'Laptop');
 
         self::assertSame(PasskeyRegistrationStatus::REGISTERED, $result->status);
@@ -103,7 +103,7 @@ final class PasskeyOutcomesTest extends TestCase
     public function testARefusedRegistrationStoresNothing(): void
     {
         $identity = $this->seedIdentity();
-        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $options  = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
         $answer   = $this->authenticator()->create($options->options);
 
         self::assertSame(
@@ -115,7 +115,7 @@ final class PasskeyOutcomesTest extends TestCase
 
         $this->registerPasskey($identity);
 
-        $again     = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+        $again     = Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME, self::requestClient());
         $duplicate = $this->authenticator()->create($again->options, id: VirtualAuthenticator::decode($this->authenticator()->lastCredentialId()));
         $result    = Auth::passkeys('api')->register($identity, $again->challengeId, $duplicate, self::requestClient());
 

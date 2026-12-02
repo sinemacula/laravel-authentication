@@ -77,7 +77,7 @@ package's.
 
 ## Success Path
 
-- Registration: `registrationOptions($identity, $userName, $displayName)` writes a `register` challenge;
+- Registration: `registrationOptions($identity, $userName, $client, $displayName)` writes a `register` challenge;
   `register($identity, $challenge, $credential, $client, $name)` uses it up, parses the browser's `PublicKeyCredential`
   (JSON or decoded), runs webauthn-lib's attestation ceremony against the stored options and the relying party, inserts
   the passkey (name cleaned and cut to 255 characters, only WebAuthn's own transports kept) and answers
