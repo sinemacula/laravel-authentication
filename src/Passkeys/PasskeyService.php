@@ -65,12 +65,16 @@ final readonly class PasskeyService
     ) {}
 
     /**
-     * Hand out the options of a registration ceremony for the identity.
+     * Hand out the options of a registration ceremony for the identity, once
+     * the factor gate lets it start with the client given (else the request's),
+     * ending by the gate's deadline.
      *
      * @param  \SineMacula\Laravel\Authentication\Contracts\Identity  $identity
      * @param  string  $userName
      * @param  ?string  $displayName
      * @param  ?\SineMacula\Laravel\Authentication\Proofs\ProofBinding  $binding
+     * @param  ?\SineMacula\Laravel\Authentication\Http\ClientContext  $client
+     * @param  \SineMacula\Laravel\Authentication\Events\Enums\FailureReason|\SineMacula\Laravel\Authentication\Secrets\Secret|null  $pending
      * @return \SineMacula\Laravel\Authentication\Passkeys\CeremonyOptions
      *
      * @throws \Illuminate\Contracts\Container\BindingResolutionException
@@ -80,8 +84,14 @@ final readonly class PasskeyService
      * @throws \SineMacula\Laravel\Authentication\Exceptions\InvalidSessionModelConfigurationException
      * @throws \Symfony\Component\Serializer\Exception\ExceptionInterface
      */
-    public function registrationOptions(Identity $identity, string $userName, ?string $displayName = null, ?ProofBinding $binding = null): CeremonyOptions
-    {
+    public function registrationOptions(
+        Identity $identity,
+        string $userName,
+        ?string $displayName = null,
+        ?ProofBinding $binding = null,
+        ?ClientContext $client = null,
+        #[\SensitiveParameter] FailureReason|Secret|null $pending = null,
+    ): CeremonyOptions {
         $owner = PasskeyOwner::of($identity);
 
         self::assertNames($userName, $displayName);
@@ -92,10 +102,15 @@ final readonly class PasskeyService
             self::assertBinding($binding, $owner, $rp);
         }
 
+        $presented = $pending instanceof Secret ? $pending : null;
+        $until     = $this->gate()->startingRegistration($owner, $rp->guard, $binding, $client ?? $this->context->client(), $presented);
+
         $passkeys = PasskeyCredentials::of($rp, $owner);
         $handle   = $passkeys === [] ? random_bytes(self::RANDOM_BYTES) : PasskeyCredentials::userHandle($passkeys[0]);
 
         $challenges = $this->assertions()->challenges();
+        $now        = CarbonImmutable::now()->startOfSecond();
+        $ttl        = $challenges->ttlSecondsUntil($now, $until);
         $options    = $this->webauthn()->creationOptions(
             $rp,
             random_bytes(self::RANDOM_BYTES),
@@ -103,10 +118,10 @@ final readonly class PasskeyService
             $userName,
             $displayName ?? $userName,
             array_map(PasskeyCredentials::descriptor(...), $passkeys),
-            $challenges->ttlSeconds() * 1000,
+            $ttl * 1000,
         );
 
-        return $challenges->issue(ChallengePurpose::REGISTER, $rp, $owner, $options, CarbonImmutable::now()->startOfSecond(), $binding);
+        return $challenges->issue(ChallengePurpose::REGISTER, $rp, $owner, $options, $now, $binding, $ttl);
     }
 
     /**

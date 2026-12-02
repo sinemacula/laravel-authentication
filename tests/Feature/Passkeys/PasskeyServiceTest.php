@@ -1654,6 +1654,106 @@ final class PasskeyServiceTest extends TestCase
     }
 
     /**
+     * The factor gate is asked before registration options are issued, with the
+     * request's client unless one is given, and its deadline cuts the challenge
+     * and the options' timeout short.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testTheFactorGateStartsARegistrationAndItsDeadlineCutsItShort(): void
+    {
+        $identity = $this->seedIdentity();
+        $gate     = new RecordingPasskeyFactorGate(onStarting: fn (): CarbonImmutable => $this->now->addSeconds(90));
+        $binding  = new ProofBinding($identity, 'api', 'pending-1', Purpose::ENROLLMENT);
+        $pending  = new Secret('pending.secret');
+
+        app()->instance(PasskeyFactorGate::class, $gate);
+
+        $passkeys = Auth::passkeys('api');
+        $given    = $passkeys->registrationOptions($identity, self::USER_NAME, binding: $binding, client: new ClientContext('198.51.100.4', 'Agent/2'), pending: $pending);
+        $default  = $passkeys->registrationOptions($identity, self::USER_NAME);
+
+        self::assertTrue($given->expiresAt->equalTo($this->now->addSeconds(90)));
+        self::assertSame(90000, $given->options['timeout']);
+        self::assertTrue(PasskeyChallenge::query()->findOrFail($given->challengeId)->expires_at->equalTo($this->now->addSeconds(90)));
+        self::assertCount(2, $gate->starts);
+        $first = $gate->starts[0];
+
+        self::assertSame([$identity, 'api', $binding, $pending], [$first['identity'], $first['application'], $first['binding'], $first['pending']]);
+        self::assertSame(['198.51.100.4', 'Agent/2'], [$first['client']->ip, $first['client']->userAgent]);
+        self::assertSame([null, null], [$gate->starts[1]['binding'], $gate->starts[1]['pending']]);
+        self::assertEquals(ClientContext::fromRequest(request()), $gate->starts[1]['client']);
+        self::assertSame(90000, $default->options['timeout']);
+    }
+
+    /**
+     * A gate that refuses to start a registration throws, and no challenge is
+     * issued.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAGateThatRefusesToStartARegistrationIssuesNothing(): void
+    {
+        $identity = $this->seedIdentity();
+
+        app()->instance(PasskeyFactorGate::class, new RecordingPasskeyFactorGate(onStarting: static function (): never {
+            throw new \RuntimeException('Step up first.');
+        }));
+
+        try {
+            Auth::passkeys('api')->registrationOptions($identity, self::USER_NAME);
+
+            self::fail('The refusal did not reach the caller.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame('Step up first.', $exception->getMessage());
+        }
+
+        self::assertSame(0, PasskeyChallenge::query()->count());
+    }
+
+    /**
+     * A gate is never asked to start a registration its binding refuses, nor
+     * handed a pending credential that could not be read, and a deadline it
+     * answers that has passed issues nothing.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAGateIsAskedOnlyAboutAStartItCanJudge(): void
+    {
+        $identity = $this->seedIdentity();
+        $gate     = new RecordingPasskeyFactorGate(onStarting: fn (): CarbonImmutable => $this->now);
+        $passkeys = Auth::passkeys('api');
+
+        app()->instance(PasskeyFactorGate::class, $gate);
+
+        try {
+            $passkeys->registrationOptions($identity, self::USER_NAME, binding: new ProofBinding($identity, 'admin', 'pending-1', Purpose::ENROLLMENT));
+
+            self::fail('A binding to another guard was accepted.');
+        } catch (\InvalidArgumentException) {
+            self::assertCount(0, $gate->starts);
+        }
+
+        try {
+            $passkeys->registrationOptions($identity, self::USER_NAME, pending: FailureReason::PENDING_INVALID);
+
+            self::fail('A passed deadline issued options.');
+        } catch (\LogicException $exception) {
+            self::assertSame('A passkey factor gate answered a registration deadline that has passed.', $exception->getMessage());
+        }
+
+        self::assertCount(1, $gate->starts);
+        self::assertNull($gate->starts[0]['pending']);
+        self::assertSame(0, PasskeyChallenge::query()->count());
+    }
+
+    /**
      * A gate that refuses a registration throws, and nothing is stored or
      * reported.
      *

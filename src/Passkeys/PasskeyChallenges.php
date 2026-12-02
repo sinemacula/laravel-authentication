@@ -52,8 +52,8 @@ final readonly class PasskeyChallenges
     ) {}
 
     /**
-     * Store a challenge for the ceremony's options and return what the client
-     * is handed.
+     * Store a challenge for the ceremony's options, living the lifetime given
+     * or else the configured one, and return what the client is handed.
      *
      * @param  \SineMacula\Laravel\Authentication\Passkeys\Enums\ChallengePurpose  $purpose
      * @param  \SineMacula\Laravel\Authentication\Passkeys\RelyingParty  $rp
@@ -61,6 +61,7 @@ final readonly class PasskeyChallenges
      * @param  array<string, mixed>  $options
      * @param  \Carbon\CarbonImmutable  $now
      * @param  ?\SineMacula\Laravel\Authentication\Proofs\ProofBinding  $binding
+     * @param  ?int  $ttlSeconds
      * @return \SineMacula\Laravel\Authentication\Passkeys\CeremonyOptions
      *
      * @throws \InvalidArgumentException
@@ -74,11 +75,12 @@ final readonly class PasskeyChallenges
         array $options,
         CarbonImmutable $now,
         ?ProofBinding $binding = null,
+        ?int $ttlSeconds = null,
     ): CeremonyOptions {
         [$type, $id]          = $owner === null ? [null, null] : PasskeyOwner::columns($owner);
         [$session, $boundFor] = self::bindingColumns($binding);
 
-        $expiresAt = $now->addSeconds($this->ttlSeconds());
+        $expiresAt = $now->addSeconds($ttlSeconds ?? $this->ttlSeconds());
         $challenge = new PasskeyChallenge;
 
         $challenge->forceFill([
@@ -189,6 +191,33 @@ final readonly class PasskeyChallenges
     public function ttlSeconds(): int
     {
         return IntegerSetting::read($this->config, self::TTL_KEY, self::DEFAULT_TTL_SECONDS, self::MIN_TTL_SECONDS, self::MAX_TTL_SECONDS);
+    }
+
+    /**
+     * The configured lifetime of a challenge issued now, cut short to end by
+     * the deadline, if any.
+     *
+     * @param  \Carbon\CarbonImmutable  $now
+     * @param  ?\Carbon\CarbonImmutable  $until
+     * @return positive-int
+     *
+     * @throws \InvalidArgumentException
+     * @throws \LogicException
+     */
+    public function ttlSecondsUntil(CarbonImmutable $now, ?CarbonImmutable $until): int
+    {
+        if ($until === null) {
+            return $this->ttlSeconds();
+        }
+
+        // Rounded down, so the challenge never outlives the deadline.
+        $left = intdiv((int) $until->getPreciseTimestamp() - (int) $now->getPreciseTimestamp(), 1000000);
+
+        if ($left < 1) {
+            throw new \LogicException('A passkey factor gate answered a registration deadline that has passed.');
+        }
+
+        return min($this->ttlSeconds(), $left);
     }
 
     /**

@@ -398,6 +398,31 @@ final class PasskeyChallengesTest extends TestCase
     }
 
     /**
+     * A deadline cuts the lifetime short to the whole seconds before it, and
+     * one already passed is the gate's mistake.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testADeadlineCutsTheLifetimeShort(): void
+    {
+        $challenges = self::challenges();
+
+        self::assertSame(300, $challenges->ttlSecondsUntil($this->now, null));
+        self::assertSame(300, $challenges->ttlSecondsUntil($this->now, $this->now->addMinutes(10)));
+        self::assertSame(45, $challenges->ttlSecondsUntil($this->now, $this->now->addSeconds(45)->addMilliseconds(900)));
+        self::assertSame(1, $challenges->ttlSecondsUntil($this->now, $this->now->addSecond()));
+        self::assertSame(1, $challenges->ttlSecondsUntil($this->now->addMilliseconds(900), $this->now->addSeconds(2)->addMilliseconds(100)));
+        self::assertTrue($challenges->issue(ChallengePurpose::REGISTER, self::rp('api'), null, [], $this->now, ttlSeconds: 45)->expiresAt->equalTo($this->now->addSeconds(45)));
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('A passkey factor gate answered a registration deadline that has passed.');
+
+        $challenges->ttlSecondsUntil($this->now, $this->now->addMilliseconds(900));
+    }
+
+    /**
      * Without a configured lifetime, a challenge lives five minutes.
      *
      * @return void

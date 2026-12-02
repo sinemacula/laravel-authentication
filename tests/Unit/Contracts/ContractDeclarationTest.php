@@ -44,6 +44,7 @@ use SineMacula\Laravel\Authentication\Contracts\TenantResolver;
 use SineMacula\Laravel\Authentication\Events\EventContext;
 use SineMacula\Laravel\Authentication\Guards\JwtGuard;
 use SineMacula\Laravel\Authentication\Http\ClientContext;
+use SineMacula\Laravel\Authentication\Proofs\ProofBinding;
 use SineMacula\Laravel\Authentication\Secrets\Secret;
 
 /**
@@ -515,19 +516,19 @@ final class ContractDeclarationTest extends TestCase
     }
 
     /**
-     * The passkey factor gate is asked before a registration and a removal, and
-     * about nothing else.
+     * The passkey factor gate is asked before a registration starts, before one
+     * is stored and before a removal, and about nothing else.
      *
      * @return void
      */
-    public function testPasskeyFactorGateDeclaresItsTwoChanges(): void
+    public function testPasskeyFactorGateDeclaresItsThreeQuestions(): void
     {
-        self::assertSame(['registering', 'removing'], self::declaredMethods(PasskeyFactorGate::class));
+        self::assertSame(['registering', 'removing', 'startingRegistration'], self::declaredMethods(PasskeyFactorGate::class));
     }
 
     /**
-     * Both passkey factor gate changes take the client, and a registration also
-     * takes the pending credential last.
+     * Every passkey factor gate question takes the client, and a registration's
+     * also the pending credential last.
      *
      * @return void
      */
@@ -546,6 +547,13 @@ final class ContractDeclarationTest extends TestCase
         self::assertFalse($registering[5]->isOptional());
         self::assertFalse($registering[6]->isOptional());
         self::assertFalse($removing[4]->isOptional());
+
+        $starting = (new \ReflectionMethod(PasskeyFactorGate::class, 'startingRegistration'))->getParameters();
+
+        self::assertSame(['identity', 'application', 'binding', 'client', 'pending'], $names($starting));
+        $types = array_map(static fn (\ReflectionParameter $parameter): string => (string) $parameter->getType(), array_slice($starting, 2));
+
+        self::assertSame(['?' . ProofBinding::class, ClientContext::class, '?' . Secret::class], $types);
     }
 
     /**

@@ -19,6 +19,22 @@ use SineMacula\Laravel\Authentication\Secrets\Secret;
 final readonly class NoPasskeyFactors implements PasskeyFactorGate
 {
     /**
+     * Let every registration start, with no deadline.
+     *
+     * @param  \SineMacula\Laravel\Authentication\Contracts\Identity  $identity
+     * @param  string  $application
+     * @param  ?\SineMacula\Laravel\Authentication\Proofs\ProofBinding  $binding
+     * @param  \SineMacula\Laravel\Authentication\Http\ClientContext  $client
+     * @param  ?\SineMacula\Laravel\Authentication\Secrets\Secret  $pending
+     * @return null
+     */
+    #[\Override]
+    public function startingRegistration(Identity $identity, string $application, ?ProofBinding $binding, ClientContext $client, #[\SensitiveParameter] ?Secret $pending): null
+    {
+        return null;
+    }
+
+    /**
      * Associate nothing.
      *
      * @param  \SineMacula\Laravel\Authentication\Contracts\Identity  $identity

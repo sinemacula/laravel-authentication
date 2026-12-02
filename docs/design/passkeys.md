@@ -101,7 +101,10 @@ package's.
   `ObservedProperties` its authenticator data showed (never what the ceremony asked for), the time and the passkey's
   summary as its use left it, with `PasskeyUsed`. It counts nothing and reports no failure: the factor's outcome is the
   further-factor package's.
-- Factor gate: registration and removal ask the bound `Contracts\PasskeyFactorGate` inside the transaction on the
+- Factor gate: before `registrationOptions()` issues a challenge it asks `startingRegistration()` (identity, guard,
+  binding, client, pending credential), which throws to refuse, issuing nothing, or answers a deadline that caps the
+  challenge's expiry and the options' timeout, in whole seconds rounded down; a deadline already passed is a
+  `LogicException`. Registration and removal ask the bound `Contracts\PasskeyFactorGate` inside the transaction on the
   storage connection that inserts or deletes the passkey's row, before the write: `registering()` with the identity, the
   guard, a `RegisteredPasskey` (id, credential id, relying party id, observed properties, time), the binding the options
   were issued with, the cleaned name, the call's `ClientContext` and the pending credential, if one was handed in, which
