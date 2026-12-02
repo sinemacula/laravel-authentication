@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/sinemacula/laravel-authentication/compare/v0.2.0...v0.3.0) (2026-12-02)
+
+
+### Features
+
+* let a passkey factor gate refuse a registration before it starts ([#268](https://github.com/sinemacula/laravel-authentication/issues/268)) ([25c9909](https://github.com/sinemacula/laravel-authentication/commit/25c9909103f1eefca3ffb33431283490357c6452))
+* let code read the credential a route declares ([#261](https://github.com/sinemacula/laravel-authentication/issues/261)) ([752db6d](https://github.com/sinemacula/laravel-authentication/commit/752db6d8aeeb5361f3bf6cd408712379f310ae96))
+* let passkey ceremonies run from a listed Android app ([#267](https://github.com/sinemacula/laravel-authentication/issues/267)) ([d415554](https://github.com/sinemacula/laravel-authentication/commit/d41555437b25ea7e07a07b92dcaaaaf86ab2d3b0))
+* step a session up with the factor confirming its enrolment ([#264](https://github.com/sinemacula/laravel-authentication/issues/264)) ([599737c](https://github.com/sinemacula/laravel-authentication/commit/599737cedfe8902a1d91a1cb5d86207dc5f48fc4))
+
+
+### Bug Fixes
+
+* declare a route's credential before authentication ([#263](https://github.com/sinemacula/laravel-authentication/issues/263)) ([82d5806](https://github.com/sinemacula/laravel-authentication/commit/82d5806de809811a3e0a3cb7c62552299b6e75c8))
+* hold a decoded passkey response to the JSON depth limit ([#266](https://github.com/sinemacula/laravel-authentication/issues/266)) ([49f17cc](https://github.com/sinemacula/laravel-authentication/commit/49f17ccbdd358f4b038798c496194f525e4c29da))
+* summarise a new passkey or API key under strict models ([#265](https://github.com/sinemacula/laravel-authentication/issues/265)) ([a7a8b39](https://github.com/sinemacula/laravel-authentication/commit/a7a8b39fa9be799b345afce437b40bc01df018ba))
+
 ## [0.2.0](https://github.com/sinemacula/laravel-authentication/compare/v0.1.0...v0.2.0) (2026-12-01)
 
 
