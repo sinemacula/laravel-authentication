@@ -6,7 +6,7 @@ namespace SineMacula\Laravel\Authentication\Concerns;
 
 use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use SineMacula\Laravel\Authentication\Database\WriteConnection;
 use SineMacula\Laravel\Authentication\Identifiers\IdentifierType;
@@ -55,14 +55,15 @@ trait ProvidesIdentifierVerification
     }
 
     /**
-     * Record the identifier as verified now, when the locked row still holds it
-     * byte for byte and is unverified.
+     * Record the identifier as verified now, through the model, when the locked
+     * row still holds it byte for byte and is unverified.
      *
      * @param  string  $type
      * @param  string  $identifier
      * @return bool
      *
      * @throws \InvalidArgumentException
+     * @throws \LogicException
      * @throws \Throwable
      *
      * @imperative
@@ -71,26 +72,18 @@ trait ProvidesIdentifierVerification
     {
         $column = $this->getVerifiedAtName(IdentifierType::assertValid($type));
 
-        $verifiedAt = $this->getConnection()->transaction(function () use ($type, $identifier, $column): mixed {
+        return $this->getConnection()->transaction(function () use ($type, $identifier, $column): bool {
 
-            $stored = (array) $this->identityRow()->lockForUpdate()->first([$type, $column]);
+            $row = $this->lockedIdentityRow();
 
-            if ($stored === [] || $stored[$type] !== $identifier || $stored[$column] !== null) {
-                return null;
+            if ($row === null || $row->getRawOriginal($type) !== $identifier || $row->getRawOriginal($column) !== null) {
+                return false;
             }
 
-            $verifiedAt = $this->fromDateTime(Carbon::now());
+            $this->saveIdentityRow($row, [$column => $this->fromDateTime(Carbon::now())]);
 
-            return $this->identityRow()->update([$column => $verifiedAt]) === 1 ? $verifiedAt : null;
+            return true;
         });
-
-        if ($verifiedAt === null) {
-            return false;
-        }
-
-        $this->forceFill([$column => $verifiedAt])->syncOriginalAttribute($column);
-
-        return true;
     }
 
     /**
@@ -133,13 +126,36 @@ trait ProvidesIdentifierVerification
     }
 
     /**
-     * A query for the identity's own row, without its scopes.
+     * The identity's own row, read again as a model under a lock and without
+     * its scopes.
      *
-     * @return \Illuminate\Database\Query\Builder
+     * @return ?static
      */
-    private function identityRow(): Builder
+    private function lockedIdentityRow(): ?static
     {
-        return $this->newQueryWithoutScopes()->whereKey($this->getKey())->toBase();
+        return $this->newModelQuery()->whereKey($this->getKey())->lockForUpdate()->first();
+    }
+
+    /**
+     * Save the values on the locked row, so the model's events and traits run,
+     * and copy what was written onto this instance, keeping its other changes.
+     *
+     * @param  static  $row
+     * @param  array<string, mixed>  $values
+     * @return void
+     *
+     * @throws \LogicException
+     */
+    private function saveIdentityRow(self $row, array $values): void
+    {
+        if (!$row->forceFill($values)->save()) {
+            throw new \LogicException(sprintf('A model event cancelled saving the identifier of %s.', static::class));
+        }
+
+        $written = Arr::only($row->getAttributes(), array_keys($values + $row->getChanges()));
+
+        $this->setRawAttributes(array_replace($this->getAttributes(), $written));
+        $this->syncOriginalAttributes(array_keys($written));
     }
 
     /**

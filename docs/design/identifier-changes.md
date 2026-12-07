@@ -73,9 +73,9 @@ outdates, and why the change stands when the notice to the old identifier fails.
   code keeps the `identifier_change` slot it took), reads the change (this guard's, live), checks the proof, deletes the
   change while it still names its request, looks for another holder through the guard's provider, invalidates the
   outdated proofs and replaces the identifier conditionally on `previous`
-  (`HasChangeableIdentifiers::replaceIdentifier()`, which records the new one as verified). A refused proof commits, so
-  a code's attempt count is durable; any refusal after the proof is accepted throws inside the transaction, so it rolls
-  back whole and the proof is not spent.
+  (`HasChangeableIdentifiers::replaceIdentifier()`, which records the new one as verified and, by default, saves it
+  through the model). A refused proof commits, so a code's attempt count is durable; any refusal after the proof is
+  accepted throws inside the transaction, so it rolls back whole and the proof is not spent.
 - A change invalidates, in one statement, for every `jwt` guard whose provider can return the identity
   (`JwtGuards::namesFor()`: its configured model reads the identity's table on the identity's connection, or it names no
   model) and for both the canonical previous identifier and the new one: the sign-in, password reset and password reset
@@ -202,7 +202,7 @@ outdates, and why the change stands when the notice to the old identifier fails.
   `tests/Integration/SessionRecords/SessionLookupLockTest.php`.
 - `tests/Integration/IdentifierChanges/ReplicaIdentifierChangesTest.php`: `pending()`, the code's delivery and a
   session's reauthentication read what only the primary holds yet, behind a lagging replica.
-- `tests/Integration/IdentifierChanges/ReplaceIdentifierTest.php`, `IdentifierChangeDeliveryTest.php`,
+- `tests/Integration/IdentifierChanges/ProvidesIdentifierChangesTest.php`, `IdentifierChangeDeliveryTest.php`,
   `PendingChangesTest.php`; `tests/Integration/Models/IdentifierChangeTest.php`,
   `tests/Integration/Migration/IdentifierChangesTableSchemaTest.php`.
 - `tests/Unit/Config/JwtGuardsTest.php`: which guards' provider can return an identity.

@@ -14,13 +14,15 @@ use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use SineMacula\Laravel\Authentication\Concerns\ProvidesIdentifierChanges;
+use SineMacula\Laravel\Authentication\Concerns\ProvidesIdentifierVerification;
 use Tests\Concerns\InteractsWithChangeableIdentities;
+use Tests\Integration\Fixtures\ChangeableIdentity;
 use Tests\TestCase;
 use Tests\Unit\Stubs\StubChangeableModel;
+use Tests\Unit\Stubs\StubVerifiableModel;
 
 /**
- * Integration tests for the default `replaceIdentifier()` of an Eloquent
- * identity.
+ * Integration tests for the default identifier changes of an Eloquent identity.
  *
  * @author      Ben Carey <bdmc@sinemacula.co.uk>
  * @copyright   2026 Sine Macula Limited
@@ -28,7 +30,7 @@ use Tests\Unit\Stubs\StubChangeableModel;
  * @internal
  */
 #[CoversTrait(ProvidesIdentifierChanges::class)]
-final class ReplaceIdentifierTest extends TestCase
+final class ProvidesIdentifierChangesTest extends TestCase
 {
     use InteractsWithChangeableIdentities;
 
@@ -62,11 +64,24 @@ final class ReplaceIdentifierTest extends TestCase
     }
 
     /**
-     * Replacing writes the identifier and its verification time under a lock.
+     * The trait brings the verification with it, and a verifying-only model
+     * gets no public `replaceIdentifier()`.
      *
      * @return void
      */
-    public function testReplacingWritesTheIdentifierAndItsVerificationUnderALock(): void
+    public function testOnlyTheChangesTraitCarriesTheReplacement(): void
+    {
+        self::assertContains(ProvidesIdentifierVerification::class, class_uses(ProvidesIdentifierChanges::class));
+        self::assertFalse(method_exists(StubVerifiableModel::class, 'replaceIdentifier'));
+    }
+
+    /**
+     * Replacing saves the identifier and its verification time through the
+     * model under a lock.
+     *
+     * @return void
+     */
+    public function testReplacingSavesTheIdentifierAndItsVerificationThroughTheModelUnderALock(): void
     {
         $identity   = self::seedChangeable();
         $statements = $this->recordStatements();
@@ -91,7 +106,56 @@ final class ReplaceIdentifierTest extends TestCase
         self::assertSame('2027-03-01 09:00:00', $identity->updated_at?->format('Y-m-d H:i:s'));
         self::assertTrue($identity->hasVerifiedIdentifier('email'));
         self::assertFalse($identity->isDirty());
-        self::assertSame([], $events());
+
+        $expected = array_map(static fn (string $event): string => "eloquent.{$event}: " . ChangeableIdentity::class, ['retrieved', 'saving', 'updating', 'updated', 'saved']);
+
+        self::assertSame($expected, $events());
+    }
+
+    /**
+     * What a model event writes during the save reaches the instance, and the
+     * instance's own unsaved changes are neither saved nor lost.
+     *
+     * @return void
+     */
+    public function testReplacingKeepsTheInstancesUnsavedChangesAndTakesTheEventsWrites(): void
+    {
+        $identity = self::seedChangeable();
+
+        ChangeableIdentity::updating(static function (ChangeableIdentity $row): void {
+            $row->password = 'bumped';
+        });
+
+        $identity->phone = self::PHONE;
+
+        self::assertTrue($identity->replaceIdentifier('email', self::EMAIL, self::NEW_EMAIL));
+        self::assertSame([self::NEW_EMAIL, 'bumped', null], array_values((array) DB::table('changeable_identities')->first(['email', 'password', 'phone'])));
+        self::assertSame('bumped', $identity->password);
+        self::assertSame(['phone'], array_keys($identity->getDirty()));
+    }
+
+    /**
+     * A save a model event cancels throws and replaces nothing.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testASaveAModelEventCancelsThrows(): void
+    {
+        $identity = self::seedChangeable();
+
+        ChangeableIdentity::saving(static fn (): bool => false);
+
+        try {
+            $identity->replaceIdentifier('email', self::EMAIL, self::NEW_EMAIL);
+            self::fail('Expected the cancelled save to throw.');
+        } catch (\LogicException $e) {
+            self::assertSame('A model event cancelled saving the identifier of ' . ChangeableIdentity::class . '.', $e->getMessage());
+        }
+
+        self::assertSame(self::EMAIL, DB::table('changeable_identities')->value('email'));
+        self::assertSame(self::EMAIL, $identity->email);
     }
 
     /**
@@ -225,6 +289,20 @@ final class ReplaceIdentifierTest extends TestCase
 
         self::assertSame([self::NEW_EMAIL, null], [$row['email'], $row['email_verified_at']]);
         self::assertSame(['2027-03-01 08:30:00', '2026-01-01 00:00:00'], [$row['phone_verified_at'], $row['updated_at']]);
+    }
+
+    /**
+     * A type that is not a valid identifier type is refused before the
+     * identity's connection is reached.
+     *
+     * @return void
+     */
+    public function testAMalformedTypeIsRefusedBeforeAnyQuery(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Identifier type [users.email] must be');
+
+        (new StubChangeableModel)->replaceIdentifier('users.email', null, 'new@example.test');
     }
 
     /**

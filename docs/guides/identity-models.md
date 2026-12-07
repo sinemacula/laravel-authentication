@@ -293,8 +293,9 @@ A type is a lower-case letter followed by lower-case letters, digits and undersc
 verification reads the identity's row again under a lock (`SELECT ... FOR UPDATE`) and sets `<type>_verified_at` only
 when the row's identifier is the proven one byte for byte and still unverified, all in one transaction, so a proof for
 one address can never verify another, even when the address changes while the proof is checked to one the column's
-collation counts as equal (`Jane@` or `jáne@` for `jane@`); it fires no model events and leaves `updated_at` alone. When
-an identifier changes, clear its `<type>_verified_at` with it, or change it through
+collation counts as equal (`Jane@` or `jáne@` for `jane@`); the write is a `save()` of the locked row, so the model's
+events, observers and traits run and `updated_at` is set, and a save a model event cancels throws a `LogicException`.
+When an identifier changes, clear its `<type>_verified_at` with it, or change it through
 [`Auth::identifierChanges()`](identifier-changes.md), which records the proven one as verified.
 
 `holdingVerifiedIdentifier()`, declared on `HasVerifiableIdentifiers`, finds the identities that hold an identifier

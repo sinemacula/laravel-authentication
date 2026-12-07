@@ -101,15 +101,14 @@ final class ProvidesIdentifierVerificationTest extends TestCase
     }
 
     /**
-     * Marking re-reads the row under a lock and records the verification time
-     * without model events or touching `updated_at`.
+     * Marking re-reads the row under a lock and saves the verification time
+     * through the model.
      *
      * @return void
      */
-    public function testMarkingRecordsTheVerificationUnderALock(): void
+    public function testMarkingSavesTheVerificationThroughTheModelUnderALock(): void
     {
         $identity   = self::seedVerifiableIdentity();
-        $updated    = DB::table('verifiable_identities')->value('updated_at');
         $statements = $this->recordStatements();
         $events     = $this->recordModelEvents();
         $lock       = DB::connection()->getDriverName() === 'sqlite' ? '' : ' for update';
@@ -123,12 +122,58 @@ final class ProvidesIdentifierVerificationTest extends TestCase
         self::assertStringEndsWith('limit 1' . $lock, $statements()[1]);
         self::assertStringStartsWith('update', $statements()[2]);
         self::assertSame('commit', $statements()[3]);
-        self::assertSame('2027-03-01 09:00:00', DB::table('verifiable_identities')->value('email_verified_at'));
+        self::assertSame(['2027-03-01 09:00:00', '2027-03-01 09:00:00'], array_values((array) DB::table('verifiable_identities')->first(['email_verified_at', 'updated_at'])));
         self::assertSame('2027-03-01 09:00:00', $identity->email_verified_at?->format('Y-m-d H:i:s'));
+        self::assertSame('2027-03-01 09:00:00', $identity->updated_at?->format('Y-m-d H:i:s'));
         self::assertTrue($identity->hasVerifiedIdentifier('email'));
         self::assertFalse($identity->isDirty());
-        self::assertSame($updated, DB::table('verifiable_identities')->value('updated_at'));
-        self::assertSame([], $events());
+        self::assertSame(self::modelEvents(VerifiableIdentity::class), $events());
+    }
+
+    /**
+     * What a model event writes during the save reaches the instance, and the
+     * instance's own unsaved changes are neither saved nor lost.
+     *
+     * @return void
+     */
+    public function testMarkingKeepsTheInstancesUnsavedChangesAndTakesTheEventsWrites(): void
+    {
+        $identity = self::seedVerifiableIdentity();
+
+        VerifiableIdentity::updating(static function (VerifiableIdentity $row): void {
+            $row->password = 'bumped';
+        });
+
+        $identity->phone = '+447700900123';
+
+        self::assertTrue($identity->markIdentifierAsVerified('email', 'ben@example.com'));
+        self::assertSame(['bumped', null], array_values((array) DB::table('verifiable_identities')->first(['password', 'phone'])));
+        self::assertSame('bumped', $identity->password);
+        self::assertSame(['phone'], array_keys($identity->getDirty()));
+    }
+
+    /**
+     * A save a model event cancels throws and records nothing.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testASaveAModelEventCancelsThrows(): void
+    {
+        $identity = self::seedVerifiableIdentity();
+
+        VerifiableIdentity::saving(static fn (): bool => false);
+
+        try {
+            $identity->markIdentifierAsVerified('email', 'ben@example.com');
+            self::fail('Expected the cancelled save to throw.');
+        } catch (\LogicException $e) {
+            self::assertSame('A model event cancelled saving the identifier of ' . VerifiableIdentity::class . '.', $e->getMessage());
+        }
+
+        self::assertNull(DB::table('verifiable_identities')->value('email_verified_at'));
+        self::assertFalse($identity->hasVerifiedIdentifier('email'));
     }
 
     /**
@@ -405,6 +450,17 @@ final class ProvidesIdentifierVerificationTest extends TestCase
         return static function () use (&$statements): array {
             return $statements;
         };
+    }
+
+    /**
+     * The model events a locked read and one save of the model dispatch.
+     *
+     * @param  class-string  $model
+     * @return list<string>
+     */
+    private static function modelEvents(string $model): array
+    {
+        return array_map(static fn (string $event): string => "eloquent.{$event}: {$model}", ['retrieved', 'saving', 'updating', 'updated', 'saved']);
     }
 
     /**
