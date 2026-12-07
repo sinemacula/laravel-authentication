@@ -22,7 +22,8 @@ trait ProvidesIdentifierChanges
 
     /**
      * Replace the identifier with one already proven and record it as verified,
-     * when the locked row still holds `$current` byte for byte.
+     * through the model, when the locked row still holds `$current` byte for
+     * byte.
      *
      * @param  string  $type
      * @param  ?string  $current
@@ -30,6 +31,7 @@ trait ProvidesIdentifierChanges
      * @return bool
      *
      * @throws \InvalidArgumentException
+     * @throws \LogicException
      * @throws \Throwable
      *
      * @imperative
@@ -38,31 +40,18 @@ trait ProvidesIdentifierChanges
     {
         $column = $this->getVerifiedAtName(IdentifierType::assertValid($type));
 
-        $values = $this->getConnection()->transaction(function () use ($type, $current, $replacement, $column): ?array {
+        return $this->getConnection()->transaction(function () use ($type, $current, $replacement, $column): bool {
 
-            $stored = (array) $this->identityRow()->lockForUpdate()->first([$type]);
+            $row = $this->lockedIdentityRow();
 
-            if ($stored === [] || !self::isIdentifier($stored[$type], $current)) {
-                return null;
+            if ($row === null || !self::isIdentifier($row->getRawOriginal($type), $current)) {
+                return false;
             }
 
-            $values = [$type => $replacement, $column => $this->fromDateTime(Carbon::now())];
-            $stamp  = $this->usesTimestamps() ? $this->getUpdatedAtColumn() : null;
+            $this->saveIdentityRow($row, [$type => $replacement, $column => $this->fromDateTime(Carbon::now())]);
 
-            if ($stamp !== null) {
-                $values[$stamp] = $values[$column];
-            }
-
-            return $this->identityRow()->update($values) === 1 ? $values : null;
+            return true;
         });
-
-        if ($values === null) {
-            return false;
-        }
-
-        $this->forceFill($values)->syncOriginalAttributes(array_keys($values));
-
-        return true;
     }
 
     /**

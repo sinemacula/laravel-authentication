@@ -25,6 +25,7 @@ use SineMacula\Laravel\Authentication\Models\Session;
  * @property ?string $phone
  * @property ?\Carbon\CarbonInterface $phone_verified_at
  * @property string $password
+ * @property ?\Carbon\CarbonInterface $updated_at
  *
  * @author      Ben Carey <bdmc@sinemacula.co.uk>
  * @copyright   2026 Sine Macula Limited
