@@ -135,6 +135,38 @@ final class ProvidesIdentifierChangesTest extends TestCase
     }
 
     /**
+     * An observer that clears the verification when the identifier changes
+     * makes the replacement throw and roll back, rather than leave the new
+     * identifier unverified.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAnEventClearingTheVerificationThrows(): void
+    {
+        $identity = self::seedChangeable();
+
+        ChangeableIdentity::updating(static function (ChangeableIdentity $row): void {
+            if (!$row->isDirty('email')) {
+                return;
+            }
+
+            $row->email_verified_at = null;
+        });
+
+        try {
+            $identity->replaceIdentifier('email', self::EMAIL, self::NEW_EMAIL);
+            self::fail('Expected the changed write to throw.');
+        } catch (\LogicException $e) {
+            self::assertSame('A model event changed the identifier of ' . ChangeableIdentity::class . ' as it was saved.', $e->getMessage());
+        }
+
+        self::assertSame(self::EMAIL, DB::table('changeable_identities')->value('email'));
+        self::assertSame(self::EMAIL, $identity->email);
+    }
+
+    /**
      * A save a model event cancels throws and replaces nothing.
      *
      * @return void

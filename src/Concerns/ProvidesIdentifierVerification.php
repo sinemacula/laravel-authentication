@@ -148,11 +148,21 @@ trait ProvidesIdentifierVerification
      */
     private function saveIdentityRow(self $row, array $values): void
     {
-        if (!$row->forceFill($values)->save()) {
+        $read     = $row->getRawOriginal();
+        $expected = Arr::only($row->forceFill($values)->getAttributes(), array_keys($values));
+
+        if (!$row->save()) {
             throw new \LogicException(sprintf('A model event cancelled saving the identifier of %s.', static::class));
         }
 
-        $written = Arr::only($row->getAttributes(), array_keys($values + $row->getChanges()));
+        // The update's own values, not what a later event left in memory
+        $written = Arr::only(array_replace($read, $row->getChanges()), array_keys($values + $row->getChanges()));
+
+        foreach ($expected as $key => $value) {
+            if ($written[$key] !== $value) {
+                throw new \LogicException(sprintf('A model event changed the identifier of %s as it was saved.', static::class));
+            }
+        }
 
         $this->setRawAttributes(array_replace($this->getAttributes(), $written));
         $this->syncOriginalAttributes(array_keys($written));

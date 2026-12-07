@@ -153,6 +153,54 @@ final class ProvidesIdentifierVerificationTest extends TestCase
     }
 
     /**
+     * The instance takes what was written, not what an event changed after the
+     * update.
+     *
+     * @return void
+     */
+    public function testMarkingCopiesOnlyWhatWasWritten(): void
+    {
+        $identity = self::seedVerifiableIdentity();
+
+        VerifiableIdentity::saved(static function (VerifiableIdentity $row): void {
+            $row->email_verified_at = null;
+            $row->password          = 'unsaved';
+        });
+
+        self::assertTrue($identity->markIdentifierAsVerified('email', 'ben@example.com'));
+        self::assertTrue($identity->hasVerifiedIdentifier('email'));
+        self::assertSame('unused', $identity->password);
+        self::assertFalse($identity->isDirty());
+    }
+
+    /**
+     * An event that changes the verification as it is saved throws and rolls
+     * the write back.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAnEventChangingTheVerificationThrows(): void
+    {
+        $identity = self::seedVerifiableIdentity();
+
+        VerifiableIdentity::updating(static function (VerifiableIdentity $row): void {
+            $row->email_verified_at = null;
+        });
+
+        try {
+            $identity->markIdentifierAsVerified('email', 'ben@example.com');
+            self::fail('Expected the changed write to throw.');
+        } catch (\LogicException $e) {
+            self::assertSame('A model event changed the identifier of ' . VerifiableIdentity::class . ' as it was saved.', $e->getMessage());
+        }
+
+        self::assertNull(DB::table('verifiable_identities')->value('email_verified_at'));
+        self::assertFalse($identity->hasVerifiedIdentifier('email'));
+    }
+
+    /**
      * A save a model event cancels throws and records nothing.
      *
      * @return void
