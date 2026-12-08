@@ -545,7 +545,7 @@ final class IdentifierChangeConfirmationTest extends TestCase
         $raced    = false;
 
         DB::connection()->beforeExecuting(static function (string $query) use (&$raced): void {
-            if ($raced || preg_match('/^select [`"]email[`"] from [`"]changeable_identities[`"]/', $query) !== 1) {
+            if ($raced || preg_match('/^update [`"]changeable_identities[`"] set [`"]email[`"]/', $query) !== 1) {
                 return;
             }
 
