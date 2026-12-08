@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/sinemacula/laravel-authentication/compare/v0.3.0...v0.3.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* save identifier verifications and changes through the model ([#270](https://github.com/sinemacula/laravel-authentication/issues/270)) ([972d59b](https://github.com/sinemacula/laravel-authentication/commit/972d59b96456e40023081187a3dc9e0a7975e516))
+
 ## [0.3.0](https://github.com/sinemacula/laravel-authentication/compare/v0.2.0...v0.3.0) (2026-12-02)
 
 
