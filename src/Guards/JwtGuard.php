@@ -38,7 +38,7 @@ final class JwtGuard extends AbstractGuard
      * @param  \Illuminate\Contracts\Events\Dispatcher  $events
      * @param  \Illuminate\Http\Request  $request
      * @param  \Illuminate\Support\Timebox  $timebox
-     * @param  \SineMacula\Laravel\Authentication\Jwt\JwtTokenService  $tokens
+     * @param  \Closure(): \SineMacula\Laravel\Authentication\Jwt\JwtTokenService  $tokensFactory
      * @param  \Closure(\SineMacula\Laravel\Authentication\Runtime\GuardContext): \SineMacula\Laravel\Authentication\Sessions\SessionRevocations  $revocationsFactory
      * @param  \Closure(): \SineMacula\Laravel\Authentication\Http\RefreshTokenTransport  $transportFactory
      *
@@ -66,8 +66,8 @@ final class JwtGuard extends AbstractGuard
         // Timebox enforcing uniform elapsed time on the credential path.
         Timebox $timebox,
 
-        /** JWT token service for access and refresh tokens. */
-        protected JwtTokenService $tokens,
+        /** Builds the guard's token service when a token is first issued or read, so a guard asked only whether it holds a user needs no keys. */
+        private readonly \Closure $tokensFactory,
 
         /** Builds the session revocations the guard signs out through, given the guard's context, each time it signs out. */
         private readonly \Closure $revocationsFactory,
@@ -109,7 +109,7 @@ final class JwtGuard extends AbstractGuard
      */
     public function tokens(): JwtTokenService
     {
-        return $this->tokens;
+        return ($this->tokensFactory)();
     }
 
     /**
@@ -170,7 +170,14 @@ final class JwtGuard extends AbstractGuard
      */
     private function resolveBearerToken(#[\SensitiveParameter] string $token): ?Identity
     {
-        $outcome = (new BearerAuthentication($this->context->name(), $this->tokens, $this->context->provider(), $this->context->resolver()))
+        // Unsettled until the service builds, so broken config fails every read
+        $this->requestResolved = false;
+
+        $tokens = $this->tokens();
+
+        $this->requestResolved = true;
+
+        $outcome = (new BearerAuthentication($this->context->name(), $tokens, $this->context->provider(), $this->context->resolver()))
             ->authenticate($token, $this->context->client());
 
         if ($outcome instanceof AuthenticationFailed) {

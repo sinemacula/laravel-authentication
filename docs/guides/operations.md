@@ -98,7 +98,7 @@ test does) applies from the next use. Two kinds are read once and kept:
 
 | Settings                                               | Read                                                   | Kept for                                                      |
 |--------------------------------------------------------|--------------------------------------------------------|---------------------------------------------------------------|
-| `authentication.jwt.*` and the guard's `jwt` block     | when the guard is built, or `Auth::jwt()` first called | the token service factory's life: a queue worker's whole life |
+| `authentication.jwt.*` and the guard's `jwt` block     | at a bearer read, `Auth::jwt()` or `Auth::sessions()`  | the token service factory's life: a queue worker's whole life |
 | A guard's `provider` and `principal_resolver` override | when the guard is built                                | the guard's life: one request, or a queue worker's whole life |
 
 The token service factory is a singleton that builds each guard's token service (its keys, active kid, algorithm,

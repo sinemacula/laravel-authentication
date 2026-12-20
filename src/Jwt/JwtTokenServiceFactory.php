@@ -46,6 +46,7 @@ final class JwtTokenServiceFactory
      * @return \SineMacula\Laravel\Authentication\Jwt\JwtTokenService
      *
      * @throws \InvalidArgumentException
+     * @throws \SineMacula\Laravel\Authentication\Jwt\InvalidJwtConfigurationException
      */
     public function forGuard(string $guard): JwtTokenService
     {

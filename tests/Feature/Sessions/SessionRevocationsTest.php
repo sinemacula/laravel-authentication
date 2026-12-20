@@ -25,6 +25,7 @@ use SineMacula\Laravel\Authentication\Guards\JwtGuard;
 use SineMacula\Laravel\Authentication\Http\ClientContext;
 use SineMacula\Laravel\Authentication\Http\RefreshTokenTransport;
 use SineMacula\Laravel\Authentication\IdentifierChanges\PendingChanges;
+use SineMacula\Laravel\Authentication\Jwt\JwtTokenService;
 use SineMacula\Laravel\Authentication\Models\Session as SessionModel;
 use SineMacula\Laravel\Authentication\Runtime\GuardContext;
 use SineMacula\Laravel\Authentication\Sessions\RevocationWriter;
@@ -864,7 +865,7 @@ final class SessionRevocationsTest extends TestCase
             app('events'),
             Request::create('/logout', 'POST', server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $session->tokens->accessToken->reveal()]),
             new Timebox,
-            Auth::jwt('api'),
+            static fn (): JwtTokenService => Auth::jwt('api'),
             static function (GuardContext $context) use (&$built): SessionRevocations {
                 $built[] = $context;
 

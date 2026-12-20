@@ -311,7 +311,7 @@ final class JwtTokenServiceTest extends JwtTokenServiceTestCase
         foreach (TokenType::cases() as $type) {
 
             $token  = $this->sign(['alg' => self::ALGORITHM, 'kid' => self::KID, 'typ' => $typ], $this->completeClaims($type));
-            $parses = $named === $type || ($named === TokenType::REFRESH && $type === TokenType::ACCESS);
+            $parses = $named === $type || $named === TokenType::REFRESH;
 
             foreach (TokenType::cases() as $expected) {
                 self::assertSame($parses && $expected === $named, is_array($service->parse($token, $expected)), "{$type->name} claims expected as {$expected->name}");

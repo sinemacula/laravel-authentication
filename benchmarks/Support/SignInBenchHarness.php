@@ -17,6 +17,7 @@ use SineMacula\Laravel\Authentication\Codes\CodeBinding;
 use SineMacula\Laravel\Authentication\Codes\IssuedCode;
 use SineMacula\Laravel\Authentication\Codes\OneTimeCodes;
 use SineMacula\Laravel\Authentication\Guards\JwtGuard;
+use SineMacula\Laravel\Authentication\Jwt\JwtTokenService;
 use SineMacula\Laravel\Authentication\Jwt\JwtTokenServiceFactory;
 use SineMacula\Laravel\Authentication\Providers\ModelProvider;
 use SineMacula\Laravel\Authentication\Resolvers\DefaultPrincipalResolver;
@@ -280,7 +281,7 @@ final class SignInBenchHarness
             $this->events,
             BenchRequest::client()->duplicate(server: ['REQUEST_URI' => '/bench/sign-in', 'REQUEST_METHOD' => Request::METHOD_POST]),
             $this->timebox,
-            $tokens,
+            static fn (): JwtTokenService => $tokens,
             static fn (GuardContext $context): SessionRevocations => new SessionRevocations(
                 $context,
                 new RevocationWriter(BenchDatabase::connectionResolver(), static fn (): null => null),

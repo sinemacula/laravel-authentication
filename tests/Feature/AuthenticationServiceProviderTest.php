@@ -85,6 +85,7 @@ use SineMacula\Laravel\Authentication\Http\Middleware\UsePendingCredential;
 use SineMacula\Laravel\Authentication\Http\Middleware\UseRefreshCredential;
 use SineMacula\Laravel\Authentication\Http\PresentedRefreshToken;
 use SineMacula\Laravel\Authentication\Identifiers\IdentifierNormalizers;
+use SineMacula\Laravel\Authentication\Jwt\InvalidJwtConfigurationException;
 use SineMacula\Laravel\Authentication\Jwt\JwtTokenServiceFactory;
 use SineMacula\Laravel\Authentication\Jwt\RefreshTokenExchange;
 use SineMacula\Laravel\Authentication\Listeners\ForgetGuardStateBeforeJob;
@@ -186,6 +187,48 @@ final class AuthenticationServiceProviderTest extends TestCase
     public function testJwtGuardDriverCreatorIsRegistered(): void
     {
         self::assertInstanceOf(JwtGuard::class, app('auth')->guard('api'));
+    }
+
+    /**
+     * A `jwt` guard builds its token service on first use, so one asked only
+     * whether it holds a user needs no signing key.
+     *
+     * @return void
+     */
+    public function testAJwtGuardNeedsNoKeyUntilItUsesAToken(): void
+    {
+        config()->set('authentication.jwt.keys', ['default' => null]);
+
+        $guard = app('auth')->guard('api');
+
+        self::assertInstanceOf(JwtGuard::class, $guard);
+        self::assertFalse($guard->hasUser());
+        self::assertFalse($guard->check());
+        self::assertNull($guard->user());
+
+        $this->expectException(InvalidJwtConfigurationException::class);
+        $this->expectExceptionMessage('JWT key \'default\' in `authentication.jwt.keys` is not a string.');
+
+        $guard->tokens();
+    }
+
+    /**
+     * A bearer token still needs the key, and its absence fails loudly rather
+     * than reading as no user.
+     *
+     * @return void
+     */
+    public function testAJwtGuardReadingABearerTokenWithoutAKeyThrows(): void
+    {
+        config()->set('authentication.jwt.keys', ['default' => null]);
+
+        assert($this->app !== null);
+
+        $this->app->instance('request', Request::create('/', server: ['HTTP_AUTHORIZATION' => 'Bearer eyJh.eyJz.c2ln']));
+
+        $this->expectException(InvalidJwtConfigurationException::class);
+
+        app('auth')->guard('api')->user();
     }
 
     /**
