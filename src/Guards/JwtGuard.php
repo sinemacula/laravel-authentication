@@ -170,7 +170,14 @@ final class JwtGuard extends AbstractGuard
      */
     private function resolveBearerToken(#[\SensitiveParameter] string $token): ?Identity
     {
-        $outcome = (new BearerAuthentication($this->context->name(), $this->tokens(), $this->context->provider(), $this->context->resolver()))
+        // Unsettled until the service builds, so broken config fails every read
+        $this->requestResolved = false;
+
+        $tokens = $this->tokens();
+
+        $this->requestResolved = true;
+
+        $outcome = (new BearerAuthentication($this->context->name(), $tokens, $this->context->provider(), $this->context->resolver()))
             ->authenticate($token, $this->context->client());
 
         if ($outcome instanceof AuthenticationFailed) {

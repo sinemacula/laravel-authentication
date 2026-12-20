@@ -201,11 +201,12 @@ neither an override nor a package value fails closed too, and `authentication:ch
 type, in the guard's block or the package block, fails closed with an `InvalidJwtConfigurationException` naming the key
 and the guard, rather than being ignored.
 
-A guard's token service is built from these settings once, when the guard first issues or reads a token or `Auth::jwt()`
-is called, and kept for the life of the token service factory, so a change made at runtime does not reach it (see
-[Configuration lifetimes](operations.md#configuration-lifetimes)). A guard asked only whether it holds a user, with no
-bearer token on the request, builds nothing, so a process that holds no signing key can still resolve it;
-`authentication:check` validates the settings up front.
+A guard's token service is built from these settings once, when the guard first reads a bearer token or `Auth::jwt()`,
+`Auth::sessions()` or the guard's `tokens()` is first called, and kept for the life of the token service factory, so a
+change made at runtime does not reach it (see [Configuration lifetimes](operations.md#configuration-lifetimes)). A guard
+asked only whether it holds a user, with no bearer token on the request, builds nothing, so a process that holds no
+signing key can still resolve it. A bearer token read while the service cannot be built throws every time rather than
+reading as a guest, and `authentication:check` validates the settings up front.
 
 ## Token claims
 

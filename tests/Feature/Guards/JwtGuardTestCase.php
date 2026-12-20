@@ -202,11 +202,12 @@ abstract class JwtGuardTestCase extends TestCase
      * supplied request.
      *
      * @param  \Illuminate\Http\Request  $request
+     * @param  ?\Closure(): \SineMacula\Laravel\Authentication\Jwt\JwtTokenService  $tokens
      * @return \SineMacula\Laravel\Authentication\Guards\JwtGuard
      *
      * @throws \Illuminate\Contracts\Container\BindingResolutionException
      */
-    protected function makeGuard(Request $request): JwtGuard
+    protected function makeGuard(Request $request, ?\Closure $tokens = null): JwtGuard
     {
         $app = $this->app;
 
@@ -219,7 +220,7 @@ abstract class JwtGuardTestCase extends TestCase
             $this->events,
             $request,
             $this->timebox,
-            fn (): JwtTokenService => $this->tokens,
+            $tokens ?? fn (): JwtTokenService => $this->tokens,
             static fn (GuardContext $context): SessionRevocations => new SessionRevocations(
                 $context,
                 new RevocationWriter($app->make(ConnectionResolverInterface::class), static fn (): mixed => $app->make('db.transactions')),

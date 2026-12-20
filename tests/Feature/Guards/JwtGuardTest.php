@@ -33,6 +33,8 @@ use SineMacula\Laravel\Authentication\Guards\JwtGuard;
 use SineMacula\Laravel\Authentication\Http\Enums\RefreshTokenSource;
 use SineMacula\Laravel\Authentication\Http\PresentedRefreshToken;
 use SineMacula\Laravel\Authentication\Jwt\Enums\TokenType;
+use SineMacula\Laravel\Authentication\Jwt\InvalidJwtConfigurationException;
+use SineMacula\Laravel\Authentication\Jwt\JwtTokenService;
 use SineMacula\Laravel\Authentication\Jwt\RefreshTokenHasher;
 use SineMacula\Laravel\Authentication\RateLimiting\AttemptSubject;
 use Tests\Fixtures\Events\EventContextAssertions;
@@ -52,6 +54,33 @@ use Tests\Unit\Stubs\StubSession;
 #[CoversClass(JwtGuard::class)]
 final class JwtGuardTest extends JwtGuardTestCase
 {
+    /**
+     * The token service is built only to read a token, and a configuration that
+     * cannot build it fails every read rather than reading as a guest.
+     *
+     * @return void
+     *
+     * @throws \Illuminate\Contracts\Container\BindingResolutionException
+     */
+    public function testTheTokenServiceIsBuiltOnlyToReadAToken(): void
+    {
+        $guest = $this->makeGuard($this->makeRequest(null), static fn (): JwtTokenService => throw new \LogicException('Built without a token.'));
+
+        self::assertFalse($guest->hasUser());
+        self::assertNull($guest->user());
+
+        $bearer = $this->makeGuard($this->makeRequest('a.b.c'), static fn (): JwtTokenService => throw new InvalidJwtConfigurationException('No signing key.'));
+
+        foreach ([1, 2] as $read) {
+            try {
+                $bearer->user();
+                self::fail("Expected read {$read} to throw.");
+            } catch (\Throwable $e) {
+                self::assertInstanceOf(InvalidJwtConfigurationException::class, $e);
+            }
+        }
+    }
+
     /**
      * The guard hands out the token service it was built with, the one a
      * session service built for it issues and parses with.
