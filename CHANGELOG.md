@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/sinemacula/laravel-authentication/compare/v0.3.1...v0.3.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* build a jwt guard's token service on first use ([#279](https://github.com/sinemacula/laravel-authentication/issues/279)) ([0c9b63d](https://github.com/sinemacula/laravel-authentication/commit/0c9b63ddda973ec12d037b1fb7166d4f767350cf))
+
 ## [0.3.1](https://github.com/sinemacula/laravel-authentication/compare/v0.3.0...v0.3.1) (2026-12-08)
 
 
