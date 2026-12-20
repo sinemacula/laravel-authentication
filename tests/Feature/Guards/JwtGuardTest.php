@@ -82,6 +82,24 @@ final class JwtGuardTest extends JwtGuardTestCase
     }
 
     /**
+     * Once the token service builds, a bearer read that fails settles the
+     * request and is not tried again.
+     *
+     * @return void
+     *
+     * @throws \Illuminate\Contracts\Container\BindingResolutionException
+     */
+    public function testAFailedBearerReadIsNotTriedAgain(): void
+    {
+        $this->events->shouldReceive('dispatch')->once()->with(\Mockery::type(AuthenticationFailed::class));
+
+        $guard = $this->makeGuard($this->makeRequest('a.b.c'));
+
+        self::assertNull($guard->user());
+        self::assertNull($guard->user());
+    }
+
+    /**
      * The guard hands out the token service it was built with, the one a
      * session service built for it issues and parses with.
      *
