@@ -17,6 +17,7 @@ use SineMacula\Laravel\Authentication\Contracts\RequirementCheck;
 use SineMacula\Laravel\Authentication\Factors\AdditionalFactorContext;
 use SineMacula\Laravel\Authentication\Guards\JwtGuard;
 use SineMacula\Laravel\Authentication\Http\ClientContext;
+use SineMacula\Laravel\Authentication\Jwt\JwtTokenService;
 use SineMacula\Laravel\Authentication\Jwt\JwtTokenServiceFactory;
 use SineMacula\Laravel\Authentication\Proofs\Channel;
 use SineMacula\Laravel\Authentication\Proofs\Enums\ChannelKind;
@@ -184,7 +185,7 @@ final readonly class PendingSignInBenchHarness
             $this->events,
             BenchRequest::client()->duplicate(server: ['REQUEST_URI' => '/bench/sign-in', 'REQUEST_METHOD' => Request::METHOD_POST]),
             $this->timebox,
-            $tokens,
+            static fn (): JwtTokenService => $tokens,
             static fn (GuardContext $context): SessionRevocations => new SessionRevocations(
                 $context,
                 new RevocationWriter(BenchDatabase::connectionResolver(), static fn (): null => null),

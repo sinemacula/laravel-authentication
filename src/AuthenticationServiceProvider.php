@@ -77,6 +77,7 @@ use SineMacula\Laravel\Authentication\Http\Middleware\UseRefreshCredential;
 use SineMacula\Laravel\Authentication\Http\RefreshTokenTransport;
 use SineMacula\Laravel\Authentication\Http\UnauthenticatedResponse;
 use SineMacula\Laravel\Authentication\Identifiers\IdentifierNormalizers;
+use SineMacula\Laravel\Authentication\Jwt\JwtTokenService;
 use SineMacula\Laravel\Authentication\Jwt\JwtTokenServiceFactory;
 use SineMacula\Laravel\Authentication\Listeners\ForgetGuardStateBeforeJob;
 use SineMacula\Laravel\Authentication\Listeners\RecordSessionUsage;
@@ -269,7 +270,7 @@ final class AuthenticationServiceProvider extends ServiceProvider
             $events,
             $app->make('request'),
             $app->make(Timebox::class),
-            $tokenFactory->forGuard($name),
+            static fn (): JwtTokenService => $tokenFactory->forGuard($name),
             static fn (GuardContext $context): SessionRevocations => SessionRevocations::forContext($context, $app),
             static fn (): RefreshTokenTransport => RefreshTokenTransport::forGuard($name, $app->make(ConfigRepository::class)),
         );

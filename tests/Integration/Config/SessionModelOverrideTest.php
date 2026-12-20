@@ -16,6 +16,7 @@ use SineMacula\Laravel\Authentication\Facades\Auth as PackageAuth;
 use SineMacula\Laravel\Authentication\Guards\JwtGuard;
 use SineMacula\Laravel\Authentication\Http\PresentedRefreshToken;
 use SineMacula\Laravel\Authentication\Http\RefreshTokenTransport;
+use SineMacula\Laravel\Authentication\Jwt\JwtTokenService;
 use SineMacula\Laravel\Authentication\Jwt\RefreshTokenExchange;
 use SineMacula\Laravel\Authentication\Jwt\RefreshTokenHasher;
 use SineMacula\Laravel\Authentication\Jwt\TokenPair;
@@ -214,7 +215,7 @@ final class SessionModelOverrideTest extends TestCase
             $events,
             app('request'),
             app(Timebox::class),
-            $tokens,
+            static fn (): JwtTokenService => $tokens,
             static fn (GuardContext $context): SessionRevocations => new SessionRevocations(
                 $context,
                 new RevocationWriter(app(ConnectionResolverInterface::class), static fn (): mixed => app('db.transactions')),

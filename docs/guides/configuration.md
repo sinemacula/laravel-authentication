@@ -201,9 +201,11 @@ neither an override nor a package value fails closed too, and `authentication:ch
 type, in the guard's block or the package block, fails closed with an `InvalidJwtConfigurationException` naming the key
 and the guard, rather than being ignored.
 
-A guard's token service is built from these settings once, when the guard or `Auth::jwt()` first needs it, and kept for
-the life of the token service factory, so a change made at runtime does not reach it (see
-[Configuration lifetimes](operations.md#configuration-lifetimes)).
+A guard's token service is built from these settings once, when the guard first issues or reads a token or `Auth::jwt()`
+is called, and kept for the life of the token service factory, so a change made at runtime does not reach it (see
+[Configuration lifetimes](operations.md#configuration-lifetimes)). A guard asked only whether it holds a user, with no
+bearer token on the request, builds nothing, so a process that holds no signing key can still resolve it;
+`authentication:check` validates the settings up front.
 
 ## Token claims
 
@@ -275,9 +277,9 @@ and the application's limit, or the deadline alone when the application sets non
 
 A guard override that is present and not `null` wins; otherwise the package value applies, except that a present `null`
 for `refresh_absolute_ttl_minutes` means no absolute limit (above). Each value must be an integer or a string of digits
-(as `env()` returns it) within its range. A value that is missing, malformed, or out of range
-fails closed with an `InvalidJwtConfigurationException` naming the key and the guard when the guard or `Auth::jwt()`
-service is resolved; the defaults live only in the published config.
+(as `env()` returns it) within its range. A value that is missing, malformed, or out of range fails closed with an
+`InvalidJwtConfigurationException` naming the key and the guard when the guard's token service is first built; the
+defaults live only in the published config.
 
 ## Applications
 

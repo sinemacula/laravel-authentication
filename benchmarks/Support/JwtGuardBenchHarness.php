@@ -554,7 +554,7 @@ final class JwtGuardBenchHarness
             $this->events,
             $request,
             $this->timebox,
-            $this->tokens,
+            fn (): JwtTokenService => $this->tokens,
             static fn (GuardContext $context): SessionRevocations => new SessionRevocations(
                 $context,
                 new RevocationWriter(BenchDatabase::connectionResolver(), static fn (): null => null),

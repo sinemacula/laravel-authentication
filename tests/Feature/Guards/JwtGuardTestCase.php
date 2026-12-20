@@ -219,7 +219,7 @@ abstract class JwtGuardTestCase extends TestCase
             $this->events,
             $request,
             $this->timebox,
-            $this->tokens,
+            fn (): JwtTokenService => $this->tokens,
             static fn (GuardContext $context): SessionRevocations => new SessionRevocations(
                 $context,
                 new RevocationWriter($app->make(ConnectionResolverInterface::class), static fn (): mixed => $app->make('db.transactions')),
