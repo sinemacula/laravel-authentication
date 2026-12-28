@@ -90,7 +90,7 @@ final class MachineJwtTokenServiceTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage(self::REFUSAL);
 
-        $this->tokens()->issueAccessToken($machine, $machine, null, null)->reveal();
+        $this->tokens()->issueAccessToken($machine, $machine, null, null);
     }
 
     /**
@@ -107,7 +107,7 @@ final class MachineJwtTokenServiceTest extends TestCase
 
         foreach ([[self::record(MachineClient::class), null], [$human, $machine]] as [$session, $principal]) {
             try {
-                $tokens->issueRefreshToken($session, 'rotation-id', $principal)->reveal();
+                $tokens->issueRefreshToken($session, 'rotation-id', $principal);
 
                 self::fail('Expected the token service to refuse the machine.');
             } catch (\LogicException $exception) {
@@ -137,7 +137,7 @@ final class MachineJwtTokenServiceTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Cannot issue a token for a session that has ended or that has no idle deadline.');
 
-        $this->tokens()->issueRefreshToken($session, 'rotation-id')->reveal();
+        $this->tokens()->issueRefreshToken($session, 'rotation-id');
     }
 
     /**
@@ -207,7 +207,7 @@ final class MachineJwtTokenServiceTest extends TestCase
 
         $this->expectException(InvalidScopeException::class);
 
-        $tokens->issueClientAccessToken($machine, $machine, null, self::KEY_ID, ['a b'])->reveal();
+        $tokens->issueClientAccessToken($machine, $machine, null, self::KEY_ID, ['a b']);
     }
 
     /**

@@ -907,7 +907,7 @@ final class JwtTokenServiceTest extends JwtTokenServiceTestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Cannot issue a token for a session that has ended or that has no idle deadline.');
 
-        $this->makeService()->issueAccessToken($this->mockIdentity('identity-7'), $this->mockPrincipal('principal-3'), null, $record)->reveal();
+        $this->makeService()->issueAccessToken($this->mockIdentity('identity-7'), $this->mockPrincipal('principal-3'), null, $record);
     }
 
     /**
@@ -926,7 +926,7 @@ final class JwtTokenServiceTest extends JwtTokenServiceTestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Cannot issue a token for a session that has ended or that has no idle deadline.');
 
-        $this->makeService()->issueRefreshToken($record, 'rotation-id')->reveal();
+        $this->makeService()->issueRefreshToken($record, 'rotation-id');
     }
 
     /**

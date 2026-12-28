@@ -261,7 +261,7 @@ final class RepeatedHourStorageIntegrationTest extends TestCase
 
         $this->expectException(\InvalidArgumentException::class);
 
-        $this->tokens()->issueRefreshToken($this->stored($session), self::ROTATION_ID, $identity)->reveal();
+        $this->tokens()->issueRefreshToken($this->stored($session), self::ROTATION_ID, $identity);
     }
 
     /**

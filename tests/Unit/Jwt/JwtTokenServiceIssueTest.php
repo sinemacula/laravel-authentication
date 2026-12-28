@@ -115,7 +115,7 @@ final class JwtTokenServiceIssueTest extends JwtTokenServiceTestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Cannot issue a token naming a tenant the principal does not act within');
 
-        $this->makeService()->issueAccessToken($this->mockIdentity('identity-7'), $principal, $this->mockTenant(9), null)->reveal();
+        $this->makeService()->issueAccessToken($this->mockIdentity('identity-7'), $principal, $this->mockTenant(9), null);
     }
 
     /**
@@ -183,7 +183,7 @@ final class JwtTokenServiceIssueTest extends JwtTokenServiceTestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('without its `tenant_id` claim');
 
-        $this->makeService()->issueAccessToken($this->mockIdentity('identity-7'), $this->mockPrincipal('principal-3'), $this->mockTenant($identifier), null)->reveal();
+        $this->makeService()->issueAccessToken($this->mockIdentity('identity-7'), $this->mockPrincipal('principal-3'), $this->mockTenant($identifier), null);
     }
 
     /**
@@ -321,7 +321,7 @@ final class JwtTokenServiceIssueTest extends JwtTokenServiceTestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('without its `sub` claim');
 
-        $this->makeService()->issueAccessToken($this->mockIdentity($identifier), $this->mockPrincipal('principal-3'), null, null)->reveal();
+        $this->makeService()->issueAccessToken($this->mockIdentity($identifier), $this->mockPrincipal('principal-3'), null, null);
     }
 
     /**
@@ -339,7 +339,7 @@ final class JwtTokenServiceIssueTest extends JwtTokenServiceTestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('without its `principal` claim');
 
-        $this->makeService()->issueAccessToken($this->mockIdentity('identity-7'), $this->mockPrincipal($identifier), null, null)->reveal();
+        $this->makeService()->issueAccessToken($this->mockIdentity('identity-7'), $this->mockPrincipal($identifier), null, null);
     }
 
     /**
@@ -356,7 +356,7 @@ final class JwtTokenServiceIssueTest extends JwtTokenServiceTestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('without its `sid` claim');
 
-        $this->makeService()->issueAccessToken($this->mockIdentity('identity-7'), $this->mockPrincipal('principal-3'), null, $this->mockSession($identifier))->reveal();
+        $this->makeService()->issueAccessToken($this->mockIdentity('identity-7'), $this->mockPrincipal('principal-3'), null, $this->mockSession($identifier));
     }
 
     /**
@@ -371,7 +371,7 @@ final class JwtTokenServiceIssueTest extends JwtTokenServiceTestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('without its `sid` claim');
 
-        $this->makeService()->issueRefreshToken($this->mockSession($identifier), 'opaque-rotation-id')->reveal();
+        $this->makeService()->issueRefreshToken($this->mockSession($identifier), 'opaque-rotation-id');
     }
 
     /**
@@ -387,7 +387,7 @@ final class JwtTokenServiceIssueTest extends JwtTokenServiceTestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('without its `principal` claim');
 
-        $this->makeService()->issueRefreshToken($this->mockSession('session-42'), 'opaque-rotation-id', $this->mockPrincipal($identifier))->reveal();
+        $this->makeService()->issueRefreshToken($this->mockSession('session-42'), 'opaque-rotation-id', $this->mockPrincipal($identifier));
     }
 
     /**
@@ -400,7 +400,7 @@ final class JwtTokenServiceIssueTest extends JwtTokenServiceTestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('without its `jti` claim');
 
-        $this->makeService()->issueRefreshToken($this->mockSession('session-42'), '')->reveal();
+        $this->makeService()->issueRefreshToken($this->mockSession('session-42'), '');
     }
 
     /**
