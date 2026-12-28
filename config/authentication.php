@@ -26,7 +26,7 @@ return [
 
     /*
     |---------------------------------------------------------------------------
-    | Session tracking
+    | Session Tracking
     |---------------------------------------------------------------------------
     |
     | The default Eloquent session adapter. `session.model` must implement the
@@ -70,7 +70,7 @@ return [
 
     /*
     |---------------------------------------------------------------------------
-    | Revocation by connection
+    | Revocation by Connection
     |---------------------------------------------------------------------------
     |
     | Whether the session service ends sessions when a connection is disabled or
@@ -87,7 +87,7 @@ return [
 
     /*
     |---------------------------------------------------------------------------
-    | Sign-in
+    | Sign-In
     |---------------------------------------------------------------------------
     |
     | The identity column the password sign-in method looks identities up by. A
@@ -102,7 +102,7 @@ return [
 
     /*
     |---------------------------------------------------------------------------
-    | Credential validation timing
+    | Credential Validation Timing
     |---------------------------------------------------------------------------
     |
     | Microsecond budget for the Timebox around credential checks. It must
@@ -116,7 +116,7 @@ return [
 
     /*
     |---------------------------------------------------------------------------
-    | Credential redaction in events
+    | Credential Redaction in Events
     |---------------------------------------------------------------------------
     |
     | Laravel's `Attempting` and `Failed` events carry the credentials passed to
@@ -209,7 +209,7 @@ return [
 
     /*
     |---------------------------------------------------------------------------
-    | Rate limits
+    | Rate Limits
     |---------------------------------------------------------------------------
     |
     | Per-identifier and per-IP limits on each flow, counted in `table` so they
@@ -279,7 +279,7 @@ return [
 
     /*
     |---------------------------------------------------------------------------
-    | Refresh token transport
+    | Refresh Token Transport
     |---------------------------------------------------------------------------
     |
     | How each application's refresh token travels: `body` (the body field or
@@ -304,7 +304,7 @@ return [
 
     /*
     |---------------------------------------------------------------------------
-    | API keys
+    | API Keys
     |---------------------------------------------------------------------------
     |
     | Keys non-human identities authenticate with, as
@@ -325,7 +325,7 @@ return [
 
     /*
     |---------------------------------------------------------------------------
-    | Identifier verification
+    | Identifier Verification
     |---------------------------------------------------------------------------
     |
     | How long a signed verification link stays valid, in minutes (1 to 10080).
@@ -366,7 +366,7 @@ return [
 
     /*
     |---------------------------------------------------------------------------
-    | Identifier changes
+    | Identifier Changes
     |---------------------------------------------------------------------------
     |
     | Pending identifier changes wait in `table` for at most `ttl_seconds` until
@@ -412,7 +412,7 @@ return [
 
     /*
     |---------------------------------------------------------------------------
-    | One-time codes
+    | One-Time Codes
     |---------------------------------------------------------------------------
     |
     | One-time codes for sign-in, verification, password resets, identifier
