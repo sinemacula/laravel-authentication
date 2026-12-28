@@ -189,7 +189,7 @@ final class TokenProfileTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Cannot issue a token naming a tenant the principal does not act within');
 
-        $tokens->issueAccessToken($member, $membership, $other, null)->reveal();
+        $tokens->issueAccessToken($member, $membership, $other, null);
     }
 
     /**
@@ -214,7 +214,7 @@ final class TokenProfileTest extends TestCase
         foreach ([$other, null] as $given) {
 
             try {
-                $tokens->issueAccessToken($member, $membership, $given, $record)->reveal();
+                $tokens->issueAccessToken($member, $membership, $given, $record);
 
                 self::fail('Expected a tenant the session does not act in to be refused.');
             } catch (\InvalidArgumentException $exception) {

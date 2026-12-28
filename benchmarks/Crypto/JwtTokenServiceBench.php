@@ -78,7 +78,7 @@ final readonly class JwtTokenServiceBench
     #[Revs(100)]
     public function benchIssueAccessToken(): void
     {
-        $this->service->issueAccessToken($this->identity, $this->principal, null, null)->reveal();
+        $this->service->issueAccessToken($this->identity, $this->principal, null, null);
     }
 
     /**
