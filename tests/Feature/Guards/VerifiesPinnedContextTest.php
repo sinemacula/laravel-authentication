@@ -300,8 +300,10 @@ final class VerifiesPinnedContextTest extends AbstractGuardTestCase
 
         $this->resolver->shouldReceive('resolve')->once()->with($identity, 5)->andReturn($pinned);
 
-        self::assertTrue($this->guardAttempt($pinned));
-        self::assertSame($pinned, $this->lastGuard->principal());
+        $guard = $this->makeGuard();
+
+        self::assertTrue($guard->attempt(['email' => 'x'], $pinned));
+        self::assertSame($pinned, $guard->principal());
     }
 
     /**
