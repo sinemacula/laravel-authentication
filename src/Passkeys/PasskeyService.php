@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Translation\Translator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use SineMacula\Laravel\Authentication\Contracts\AttemptLimiter;
@@ -23,7 +24,6 @@ use SineMacula\Laravel\Authentication\Models\Passkey;
 use SineMacula\Laravel\Authentication\Passkeys\Enums\ChallengePurpose;
 use SineMacula\Laravel\Authentication\Passkeys\Enums\ChallengeRefusal;
 use SineMacula\Laravel\Authentication\Proofs\ProofBinding;
-use SineMacula\Laravel\Authentication\RateLimiting\AttemptReservation;
 use SineMacula\Laravel\Authentication\RateLimiting\AttemptSubject;
 use SineMacula\Laravel\Authentication\RateLimiting\Enums\AttemptFlow;
 use SineMacula\Laravel\Authentication\Runtime\GuardContext;
@@ -218,7 +218,13 @@ final readonly class PasskeyService
         $rp      = $this->relyingParty();
         $subject = new AttemptSubject($rp->guard, AttemptFlow::PASSKEY_OPTIONS, null, null, $client->ip);
 
-        $this->refuseWhenThrottled($this->container->make(AttemptLimiter::class)->acquire($subject));
+        $reservation = $this->container->make(AttemptLimiter::class)->acquire($subject);
+
+        if (!$reservation->granted()) {
+            $message = ConsumerMessages::translate($this->container->make(Translator::class), ConsumerMessages::TOO_MANY_ATTEMPTS);
+
+            throw new ThrottleRequestsException($message, null, ['Retry-After' => $reservation->retryAfter]);
+        }
 
         return $this->assertionOptions(ChallengePurpose::SIGN_IN, $rp, null, []);
     }
@@ -330,7 +336,26 @@ final readonly class PasskeyService
      */
     public function passkeys(Identity $identity): array
     {
-        return array_map(PasskeySummary::of(...), PasskeyCredentials::of($this->relyingParty(), PasskeyOwner::of($identity)));
+        /** @var list<\SineMacula\Laravel\Authentication\Models\Passkey> $passkeys */
+        $passkeys = $this->query($identity)->select(PasskeySummary::COLUMNS)->orderBy('created_at')->orderBy('id')->get()->all();
+
+        return array_map(PasskeySummary::of(...), $passkeys);
+    }
+
+    /**
+     * A query of the identity's passkeys for the guard's relying party, in no
+     * order, to read from only: `remove()` asks the factor gate and reports.
+     *
+     * @param  \SineMacula\Laravel\Authentication\Contracts\Identity  $identity
+     * @return \Illuminate\Database\Eloquent\Builder<\SineMacula\Laravel\Authentication\Models\Passkey>
+     *
+     * @throws \Illuminate\Contracts\Container\BindingResolutionException
+     * @throws \InvalidArgumentException
+     * @throws \LogicException
+     */
+    public function query(Identity $identity): Builder
+    {
+        return PasskeyCredentials::query($this->relyingParty(), PasskeyOwner::of($identity));
     }
 
     /**
@@ -506,23 +531,6 @@ final readonly class PasskeyService
     {
         if (trim($userName) === '' || ($displayName !== null && trim($displayName) === '')) {
             throw new \InvalidArgumentException('A passkey registration needs a non-empty user name, and a display name that is null or non-empty.');
-        }
-    }
-
-    /**
-     * Answer a reservation the limiter refused with a 429.
-     *
-     * @param  \SineMacula\Laravel\Authentication\RateLimiting\AttemptReservation  $reservation
-     * @return void
-     *
-     * @throws \Illuminate\Http\Exceptions\ThrottleRequestsException
-     */
-    private function refuseWhenThrottled(AttemptReservation $reservation): void
-    {
-        if (!$reservation->granted()) {
-            $message = ConsumerMessages::translate($this->container->make(Translator::class), ConsumerMessages::TOO_MANY_ATTEMPTS);
-
-            throw new ThrottleRequestsException($message, null, ['Retry-After' => $reservation->retryAfter]);
         }
     }
 

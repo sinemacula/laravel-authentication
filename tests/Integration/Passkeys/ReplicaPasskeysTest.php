@@ -83,6 +83,8 @@ final class ReplicaPasskeysTest extends TestCase
         self::assertSame(0, DB::connection(self::REPLICA_CONNECTION)->table('passkeys')->count());
         self::assertCount(1, Auth::passkeys('api')->passkeys($identity));
         self::assertCount(1, Auth::passkeys('api')->credentialIds($identity));
+        self::assertSame(1, Auth::passkeys('api')->query($identity)->count());
+        self::assertCount(1, Auth::passkeys('api')->query($identity)->paginate());
 
         $factor = self::factorCeremony(Auth::passkeys('api'), $identity);
 

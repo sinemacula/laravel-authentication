@@ -71,6 +71,20 @@ final class PasskeySummaryTest extends TestCase
     }
 
     /**
+     * The columns listed are those a summary is made from, no key material
+     * among them.
+     *
+     * @return void
+     */
+    public function testTheColumnsAreThoseASummaryIsMadeFrom(): void
+    {
+        self::assertSame(
+            ['id', 'name', 'transports', 'aaguid', 'backup_eligible', 'backup_state', 'created_at', 'last_used_at'],
+            PasskeySummary::COLUMNS,
+        );
+    }
+
+    /**
      * A passkey never used shows no last use.
      *
      * @return void

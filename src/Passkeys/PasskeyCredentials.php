@@ -5,9 +5,11 @@ declare(strict_types = 1);
 namespace SineMacula\Laravel\Authentication\Passkeys;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use SineMacula\Laravel\Authentication\Contracts\Identity;
+use SineMacula\Laravel\Authentication\Database\ExactMatch;
 use SineMacula\Laravel\Authentication\Database\WriteConnection;
 use SineMacula\Laravel\Authentication\Models\Passkey;
 use Symfony\Component\Uid\Uuid;
@@ -58,6 +60,30 @@ final class PasskeyCredentials
     }
 
     /**
+     * A write-connection query of the owner's passkeys for the relying party,
+     * in no order.
+     *
+     * @param  \SineMacula\Laravel\Authentication\Passkeys\RelyingParty  $rp
+     * @param  \Illuminate\Database\Eloquent\Model&\SineMacula\Laravel\Authentication\Contracts\Identity  $owner
+     * @return \Illuminate\Database\Eloquent\Builder<\SineMacula\Laravel\Authentication\Models\Passkey>
+     *
+     * @throws \InvalidArgumentException
+     * @throws \LogicException
+     */
+    public static function query(RelyingParty $rp, Identity&Model $owner): Builder
+    {
+        [$type, $id] = PasskeyOwner::columns($owner);
+
+        $passkey = new Passkey;
+
+        return ExactMatch::where(WriteConnection::query($passkey->newQuery()), $passkey, [
+            'authenticatable_type' => $type,
+            'authenticatable_id'   => $id,
+            'rp_id'                => $rp->id,
+        ]);
+    }
+
+    /**
      * The owner's passkeys for the relying party, oldest first.
      *
      * @param  \SineMacula\Laravel\Authentication\Passkeys\RelyingParty  $rp
@@ -69,19 +95,8 @@ final class PasskeyCredentials
      */
     public static function of(RelyingParty $rp, Identity&Model $owner): array
     {
-        [$type, $id] = PasskeyOwner::columns($owner);
-
         /** @var list<\SineMacula\Laravel\Authentication\Models\Passkey> */
-        return WriteConnection::query((new Passkey)->newQuery())
-            ->where('authenticatable_type', $type)
-            ->where('authenticatable_id', $id)
-            ->where('rp_id', $rp->id)
-            ->orderBy('created_at')
-            ->orderBy('id')
-            ->get()
-            ->filter(static fn (Passkey $passkey): bool => $passkey->rp_id === $rp->id && PasskeyOwner::owns($owner, $passkey))
-            ->values()
-            ->all();
+        return self::query($rp, $owner)->orderBy('created_at')->orderBy('id')->get()->all();
     }
 
     /**
@@ -206,20 +221,7 @@ final class PasskeyCredentials
      */
     public static function owned(RelyingParty $rp, Identity&Model $owner, string $id): ?Passkey
     {
-        if (!Str::isUuid($id)) {
-            return null;
-        }
-
-        [$type, $key] = PasskeyOwner::columns($owner);
-
-        $passkey = WriteConnection::query((new Passkey)->newQuery())
-            ->whereKey($id)
-            ->where('authenticatable_type', $type)
-            ->where('authenticatable_id', $key)
-            ->where('rp_id', $rp->id)
-            ->first();
-
-        return $passkey instanceof Passkey && $passkey->rp_id === $rp->id && PasskeyOwner::owns($owner, $passkey) ? $passkey : null;
+        return Str::isUuid($id) ? self::query($rp, $owner)->whereKey($id)->first() : null;
     }
 
     /**

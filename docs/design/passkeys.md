@@ -145,16 +145,18 @@ package's.
   the commit, and a concurrent duplicate insert discards them all. The challenge is used up whatever the outcome, a
   pending refusal included, so a retry needs fresh options. A pending session revoked while a registration waits on its
   row is found revoked once the revocation commits (`ConcurrentPasskeyTest`).
-- Management: `passkeys($identity)` lists summaries oldest first; `credentialIds($identity)` lists the stored credential
-  ids oldest first (public WebAuthn data, whose association with the identity stays the application's to
-  access-control); `remove($identity, $id, $client)` finds the identity's passkey of the relying party, asks the gate,
-  deletes it with one conditional `DELETE` and reports `PasskeyRemoved` from the call that removed it, answering a
-  `PasskeyRemoval` (`isRemoved()`, and the gate's `completion`). The optional `Listeners\RevokeSessionsOnPasskeyRemoval`
-  then ends the identity's sessions (`factor_removed`, through `credentialRemoved()`). A passkey the factor package
-  associated as a factor is removed the same way, and the factor package then calls the session service's mandatory
-  `factorRemoved()` in the same change (from its gate's `removing()`), which judges the current session again without
-  that factor; registered alongside it, the listener still ends every session on any passkey's removal, so an
-  application with a factor package registers it only if it wants that.
+- Management: `passkeys($identity)` lists summaries oldest first, built on `query($identity)`, the public Eloquent query
+  of those passkeys, which holds to the exact owner and relying party in SQL (`ExactMatch`); `credentialIds($identity)`
+  lists the stored credential ids oldest first (public WebAuthn data, whose association with the identity stays the
+  application's to access-control); `remove($identity, $id, $client)` finds the identity's passkey of the relying party,
+  asks the gate, deletes it with one conditional `DELETE` and reports `PasskeyRemoved` from the call that removed it,
+  answering a `PasskeyRemoval` (`isRemoved()`, and the gate's `completion`). The optional
+  `Listeners\RevokeSessionsOnPasskeyRemoval` then ends the identity's sessions (`factor_removed`, through
+  `credentialRemoved()`). A passkey the factor package associated as a factor is removed the same way, and the factor
+  package then calls the session service's mandatory `factorRemoved()` in the same change (from its gate's
+  `removing()`), which judges the current session again without that factor; registered alongside it, the listener still
+  ends every session on any passkey's removal, so an application with a factor package registers it only if it wants
+  that.
 
 ## Failure / Edge Cases
 

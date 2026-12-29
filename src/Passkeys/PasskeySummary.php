@@ -21,6 +21,9 @@ use SineMacula\Laravel\Authentication\Models\Passkey;
  */
 final readonly class PasskeySummary implements \JsonSerializable, Arrayable
 {
+    /** @var list<string> The columns of a passkey that `of()` reads. */
+    public const array COLUMNS = ['id', 'name', 'transports', 'aaguid', 'backup_eligible', 'backup_state', 'created_at', 'last_used_at'];
+
     /**
      * Constructor.
      *

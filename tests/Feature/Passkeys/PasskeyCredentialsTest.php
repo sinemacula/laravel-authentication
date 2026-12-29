@@ -396,6 +396,7 @@ final class PasskeyCredentialsTest extends TestCase
         $passkeys = Auth::passkeys('api');
 
         self::assertSame([], $passkeys->passkeys($other));
+        self::assertSame(0, $passkeys->query($other)->count());
         self::assertSame([], $passkeys->registrationOptions($other, self::USER_NAME, self::requestClient())->options['excludeCredentials']);
         self::assertNull($passkeys->factorOptions($other, self::factorBinding($other), Passkey::query()->pluck('credential_id')->all()));
         self::assertFalse($passkeys->remove($other, $passkey->id, self::requestClient())->isRemoved());
@@ -406,6 +407,31 @@ final class PasskeyCredentialsTest extends TestCase
         self::assertSame([$passkey->id], array_map(static fn (PasskeySummary $summary): string => $summary->id, $passkeys->passkeys($owner)));
         self::assertTrue($passkeys->remove($owner, $passkey->id, self::requestClient())->isRemoved());
         self::assertSame(0, DB::table('passkeys')->count());
+    }
+
+    /**
+     * A passkey recorded for an owner type that differs only in case is absent.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAPasskeyOfALookAlikeOwnerTypeIsAbsent(): void
+    {
+        self::foldColumns('passkeys', ['authenticatable_type']);
+
+        $identity = $this->seedIdentity();
+        $passkey  = $this->registerPasskey($identity);
+
+        self::assertSame([$passkey->id], PasskeyCredentials::query($this->rp(), $identity)->pluck('id')->all());
+
+        DB::table('passkeys')->update(['authenticatable_type' => strtoupper($identity->getMorphClass())]);
+
+        self::assertColumnFolds('passkeys', 'authenticatable_type', $identity->getMorphClass());
+
+        self::assertSame(0, PasskeyCredentials::query($this->rp(), $identity)->count());
+        self::assertSame([], PasskeyCredentials::of($this->rp(), $identity));
+        self::assertNull(PasskeyCredentials::owned($this->rp(), $identity, $passkey->id));
     }
 
     /**
@@ -434,6 +460,7 @@ final class PasskeyCredentialsTest extends TestCase
 
         self::assertNull(PasskeyCredentials::find($this->rp(), $raw));
         self::assertSame([], $passkeys->passkeys($identity));
+        self::assertSame(0, $passkeys->query($identity)->count());
         self::assertSame([], $passkeys->registrationOptions($identity, self::USER_NAME, self::requestClient())->options['excludeCredentials']);
         self::assertNull($passkeys->factorOptions($identity, self::factorBinding($identity), Passkey::query()->pluck('credential_id')->all()));
         self::assertFalse($passkeys->remove($identity, $passkey->id, self::requestClient())->isRemoved());

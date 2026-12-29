@@ -5,6 +5,8 @@ declare(strict_types = 1);
 namespace Tests\Performance;
 
 use Illuminate\Config\Repository as ConfigRepository;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Application;
 use PHPUnit\Framework\Attributes\CoversClass;
 use SineMacula\Laravel\Authentication\Facades\Auth;
@@ -166,6 +168,26 @@ final class PasskeyQueryBudgetTest extends PerformanceContractTestCase
 
         self::assertCount(1, $this->assertQueryBudget(1, 0, static fn (): array => $passkeys->passkeys($identity)));
         self::assertTrue($this->assertQueryBudget(1, 1, static fn (): bool => $passkeys->remove($identity, $passkey->id, self::requestClient())->isRemoved()));
+    }
+
+    /**
+     * The identity's passkeys are read in one query, and a page of them in two:
+     * the count and the page.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testTheQueryReadsOnceAndAPageTwice(): void
+    {
+        $identity = $this->seedIdentity();
+
+        $this->registerPasskey($identity);
+
+        $passkeys = Auth::passkeys('api');
+
+        self::assertCount(1, $this->assertQueryBudget(1, 0, static fn (): Collection => $passkeys->query($identity)->get()));
+        self::assertCount(1, $this->assertQueryBudget(2, 0, static fn (): LengthAwarePaginator => $passkeys->query($identity)->paginate(1)));
     }
 
     /**
