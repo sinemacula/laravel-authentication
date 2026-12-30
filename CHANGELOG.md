@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/sinemacula/laravel-authentication/compare/v0.4.0...v0.5.0) (2026-12-30)
+
+
+### Features
+
+* choose or switch to a principal by its identifier ([#286](https://github.com/sinemacula/laravel-authentication/issues/286)) ([83bc79e](https://github.com/sinemacula/laravel-authentication/commit/83bc79e016b200b697c2cfb817362acf79cbc761))
+* report a password reset request ([#287](https://github.com/sinemacula/laravel-authentication/issues/287)) ([3f20fa9](https://github.com/sinemacula/laravel-authentication/commit/3f20fa96b07ba5fa7c0de57e135bd731e693b431))
+
 ## [0.4.0](https://github.com/sinemacula/laravel-authentication/compare/v0.3.2...v0.4.0) (2026-12-30)
 
 
