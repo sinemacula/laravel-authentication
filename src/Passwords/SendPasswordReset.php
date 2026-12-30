@@ -18,6 +18,11 @@ use SineMacula\Laravel\Authentication\Codes\OneTimeCodes;
 use SineMacula\Laravel\Authentication\Contracts\Identity;
 use SineMacula\Laravel\Authentication\Contracts\OneTimeCodeSender;
 use SineMacula\Laravel\Authentication\Contracts\PasswordResetLinkSender;
+use SineMacula\Laravel\Authentication\Events\AuthenticationFailed;
+use SineMacula\Laravel\Authentication\Events\Enums\AuthenticationFlow;
+use SineMacula\Laravel\Authentication\Events\Enums\FailureReason;
+use SineMacula\Laravel\Authentication\Events\EventContext;
+use SineMacula\Laravel\Authentication\Events\PasswordResetRequested;
 use SineMacula\Laravel\Authentication\Runtime\GuardContext;
 use SineMacula\Laravel\Authentication\Runtime\JwtGuardContexts;
 
@@ -39,6 +44,7 @@ final class SendPasswordReset implements ShouldBeEncrypted, ShouldQueue
      *
      * @param  \SineMacula\Laravel\Authentication\Codes\CodeBinding  $binding
      * @param  \SineMacula\Laravel\Authentication\Codes\IssuedCode  $issued
+     * @param  ?\SineMacula\Laravel\Authentication\Events\EventContext  $request
      */
     public function __construct(
 
@@ -47,11 +53,14 @@ final class SendPasswordReset implements ShouldBeEncrypted, ShouldQueue
 
         /** The token or code, its issuance and its expiry. */
         public readonly IssuedCode $issued,
+
+        /** The client that asked, and when; unset on a job queued by a version without it. */
+        public readonly ?EventContext $request = null,
     ) {}
 
     /**
-     * Send the link or code when it is still live and its recipient may reset
-     * its password.
+     * Report the request and send the link or code when it is still live and
+     * its recipient may reset its password; report who may not.
      *
      * @param  \Illuminate\Contracts\Container\Container  $container
      * @return void
@@ -71,6 +80,8 @@ final class SendPasswordReset implements ShouldBeEncrypted, ShouldQueue
 
         $recipient = ResetRecipient::find($context->name(), $context->provider(), $binding, $container);
 
+        $this->report($context, $recipient);
+
         if (!$recipient instanceof Identity) {
             return;
         }
@@ -86,6 +97,36 @@ final class SendPasswordReset implements ShouldBeEncrypted, ShouldQueue
 
         $container->make(OneTimeCodeSender::class)->send(
             new OneTimeCodeMessage($binding->guard, $binding->purpose, $binding->type, $binding->identifier, $this->issued->secret(), $this->issued->expiresAt, $recipient),
+        );
+    }
+
+    /**
+     * Report the request for the recipient, or why it reaches no one.
+     *
+     * @param  \SineMacula\Laravel\Authentication\Runtime\GuardContext  $context
+     * @param  \SineMacula\Laravel\Authentication\Contracts\Identity|\SineMacula\Laravel\Authentication\Events\Enums\FailureReason  $recipient
+     * @return void
+     */
+    private function report(GuardContext $context, FailureReason|Identity $recipient): void
+    {
+        // Unset, not null, on a job queued before the property existed
+        if (!isset($this->request)) {
+            return;
+        }
+
+        $client = $this->request->client;
+
+        $context->dispatch(
+            $recipient instanceof FailureReason
+                ? new AuthenticationFailed(new EventContext($context->name(), $client), AuthenticationFlow::PASSWORD_RESET, $recipient, $this->binding->identifier)
+                : new PasswordResetRequested(
+                    new EventContext($context->name(), $client, $recipient),
+                    $this->binding->type,
+                    $this->binding->purpose,
+                    $this->issued->issueId,
+                    $this->request->occurredAt,
+                    $this->issued->expiresAt,
+                ),
         );
     }
 
