@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/sinemacula/laravel-authentication/compare/v0.3.2...v0.4.0) (2026-12-30)
+
+
+### Features
+
+* offer a query of an identity's passkeys ([#284](https://github.com/sinemacula/laravel-authentication/issues/284)) ([083c0ac](https://github.com/sinemacula/laravel-authentication/commit/083c0aced8bdc8133b47deb31d075b008abd1bb2))
+
 ## [0.3.2](https://github.com/sinemacula/laravel-authentication/compare/v0.3.1...v0.3.2) (2026-12-20)
 
 
