@@ -103,6 +103,27 @@ final class PasswordResetQueryBudgetTest extends PerformanceContractTestCase
     }
 
     /**
+     * A delivery reads the live token and the identity once each, reporting
+     * included, and writes nothing.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testADeliveryReadsTheTokenAndTheIdentityOnce(): void
+    {
+        self::seedPasswordIdentity(self::EMAIL);
+
+        $this->passwords()->sendResetLink(['email' => self::EMAIL], self::requestClient());
+
+        $this->assertQueryBudget(2, 0, static function (): void {
+            app()->terminate();
+        });
+
+        self::assertSame(1, $this->links->count());
+    }
+
+    /**
      * A reset spends the token with the password and revokes each session with
      * one statement.
      *

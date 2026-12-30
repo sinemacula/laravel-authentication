@@ -330,13 +330,17 @@ id), and the answer has the same statuses. A newer link or code replaces the one
 identity is looked up during the request. Refusals are reported by `AuthenticationFailed` with the flow
 `password_reset`.
 
+The job reports the outcome, never the answer: `PasswordResetRequested` just before it sends, or `AuthenticationFailed`
+(flow `password_reset`) with the reason when the request reaches no one, each with the client that asked (see
+[Events](events.md#events)).
+
 The queued job alone decides, later, who receives it: the identity the guard's provider finds by the identifier, read on
 the write connection, that is not a `MachineIdentity`, is active, holds exactly that identifier (its own, in normal
 form, compared byte for byte, through `HasVerifiableIdentifiers` when it implements it and otherwise the model attribute
 named after the type, so an account found only by a look-alike the column's collation matches gets nothing), and, when
 the guard requires verified identifiers and the identity can report them, has it verified. Anyone else, or no one, is
-sent nothing, and nothing says so. The job sends nothing for a token or code that was used, replaced or has expired
-since.
+sent nothing, and the caller is never told. The job sends and reports nothing for a token or code that was used,
+replaced or has expired since.
 
 A link's token is 32 random bytes, base64url-encoded (43 characters), that works once for
 `passwords.reset.link_ttl_seconds` (300 to 86400, an hour by default); a reset code is a one-time code of the

@@ -10,6 +10,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use SineMacula\Laravel\Authentication\Contracts\IdentityProvider;
 use SineMacula\Laravel\Authentication\Events\AuthenticationFailed;
+use SineMacula\Laravel\Authentication\Events\Enums\AuthenticationFlow;
+use SineMacula\Laravel\Authentication\Events\PasswordResetRequested;
 use SineMacula\Laravel\Authentication\Events\PasswordSet;
 use SineMacula\Laravel\Authentication\Facades\Auth;
 use SineMacula\Laravel\Authentication\Passwords\Enums\ResetStatus;
@@ -68,10 +70,20 @@ final class ResetRecipientTest extends TestCase
     {
         $seed();
 
-        $this->passwords($guard)->sendResetLink(['email' => self::EMAIL], self::requestClient());
+        $this->recordEvents([AuthenticationFailed::class, PasswordResetRequested::class]);
+
+        self::assertTrue($this->passwords($guard)->sendResetLink(['email' => self::EMAIL], self::requestClient())->isSent());
+        self::assertSame([], $this->recordedClasses());
+
         app()->terminate();
 
+        $event = $this->recordedEvent(AuthenticationFailed::class);
+
         self::assertSame(0, $this->links->count());
+        self::assertSame([AuthenticationFailed::class], $this->recordedClasses());
+        self::assertSame([AuthenticationFlow::PASSWORD_RESET, $reason, self::EMAIL], [$event->flow, $event->reason->value, $event->identifier]);
+        self::assertSame([$guard, null], [$event->context->guard, $event->context->identityId]);
+        self::assertEquals(self::requestClient(), $event->context->client);
 
         DB::table('one_time_codes')->delete();
 

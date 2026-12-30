@@ -13,6 +13,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use SineMacula\Laravel\Authentication\AuthenticationServiceProvider;
 use SineMacula\Laravel\Authentication\Codes\Enums\CodePurpose;
+use SineMacula\Laravel\Authentication\Events\PasswordResetRequested;
 use SineMacula\Laravel\Authentication\Facades\Auth;
 use SineMacula\Laravel\Authentication\Guards\JwtGuard;
 use SineMacula\Laravel\Authentication\Passwords\Enums\ResetStatus;
@@ -72,7 +73,11 @@ final class QueuedPasswordResetTest extends TestCase
         self::assertIsString($payload);
         self::assertSame([0, 0], [$this->links->count(), $this->codes->count()]);
 
+        $this->recordEvents([PasswordResetRequested::class]);
+
         Artisan::call('queue:work', ['connection' => 'database', '--once' => true, '--stop-when-empty' => true]);
+
+        self::assertEquals(self::requestClient(), $this->recordedEvent(PasswordResetRequested::class)->context->client);
 
         $secret = $channel === 'link' ? $this->links->lastTokenFor(self::EMAIL) : $this->codes->lastCodeFor(self::PHONE, CodePurpose::PASSWORD_RESET);
 

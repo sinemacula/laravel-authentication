@@ -141,7 +141,7 @@ final readonly class ResetRequests
             return $this->refuse([$issued->request(), $issued->reason(), $issued->retryAfter], $context, $given);
         }
 
-        $delivery->dispatch(new SendPasswordReset($binding, $issued), new OneTimeCode);
+        $delivery->dispatch(new SendPasswordReset($binding, $issued, $context), new OneTimeCode);
 
         return CodeRequest::sent($issued->expiresAt, $issued->resendAvailableAt, $link ? null : $issued->challengeId);
     }
