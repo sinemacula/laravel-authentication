@@ -130,11 +130,14 @@ With that shape:
 
 Implement `ResolvesHintedPrincipal` on the identity to look a hint up with a custom query - for example, joining the
 tenant row in one SQL so `Auth::tenant()` does not lazy-load. It is tried first; when it returns `null`, the default
-`principals()->find($hint)` lookup runs.
+`principals()->find($hint)` lookup runs, unless the hint does not have the shape of the principals' key: an integer for
+an integer key, and a UUID or ULID for a model using `HasUuids` or `HasUlids`. A model that uses one of those traits with
+keys of another shape needs `resolveHintedPrincipal()`.
 
 For domain-specific resolution (subdomain, header, session claim), implement `PrincipalResolver` and bind it in
-a service provider. A hint can come from a caller pinning a principal on `attempt()`, so a custom resolver or
-`resolveHintedPrincipal()` must look the hint up among the identity's own principals only, never by the hint alone:
+a service provider. A hint can come from a caller pinning a principal on `attempt()`, or be an identifier from a
+request given to a choice or a switch, so a custom resolver or `resolveHintedPrincipal()` must look the hint up among
+the identity's own principals only, never by the hint alone:
 
 ```php
 $this->app->singleton(PrincipalResolver::class, MyTenantScopedResolver::class);

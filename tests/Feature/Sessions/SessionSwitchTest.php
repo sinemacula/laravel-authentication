@@ -774,6 +774,56 @@ final class SessionSwitchTest extends TestCase
     }
 
     /**
+     * A target named by its identifier is switched to as the principal is.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testATargetNamedByItsIdentifierIsSwitchedTo(): void
+    {
+        [$first, $second] = $this->seedMemberships();
+
+        $session = $this->signIn();
+        $away    = $this->switchedTo(self::bodyRefreshToken($session->tokens), SwitchTarget::principal((string) $second->id));
+
+        self::assertSame((string) $second->id, DB::table('authentication_sessions')->value('principal_id'));
+        self::assertSame((string) $second->tenant_id, $away->record->getTenantId());
+
+        $this->switchedTo(self::bodyRefreshToken($away->tokens), SwitchTarget::principal($first->id));
+
+        self::assertSame((string) $first->id, DB::table('authentication_sessions')->value('principal_id'));
+    }
+
+    /**
+     * An identifier that names none of the identity's principals, malformed
+     * ones included, is refused as another identity's principal is.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAnIdentifierIsRefusedForTheReasonItsPrincipalIs(): void
+    {
+        [, $second, , $tenant] = $this->seedMemberships();
+
+        [, $theirs] = $this->seedMember('other@example.test', $tenant);
+
+        $session = $this->signIn();
+        $row     = self::withoutIssuanceGuard((array) DB::table('authentication_sessions')->sole());
+
+        foreach ([$theirs->id, (string) $theirs->id, 999999, 'abc', '99999999999999999999', ''] as $identifier) {
+            $this->assertTargetFails(FailureReason::PRINCIPAL_MISMATCH, $session, SwitchTarget::principal($identifier));
+        }
+
+        ActivatableTenant::query()->whereKey($second->tenant_id)->update(['is_active' => false]);
+
+        $this->assertTargetFails(FailureReason::TENANT_INACTIVE, $session, SwitchTarget::principal($second->id));
+
+        self::assertEquals($row, self::withoutIssuanceGuard((array) DB::table('authentication_sessions')->sole()));
+    }
+
+    /**
      * A target `ApplicationAccess` keeps out is refused as
      * `principal_ineligible`.
      *
@@ -928,7 +978,10 @@ final class SessionSwitchTest extends TestCase
 
         config()->set('auth.guards.' . self::GUARD . '.principal_resolver', UnscopedMembershipResolver::class);
 
-        $this->assertSwitchFails(FailureReason::PRINCIPAL_MISMATCH, $this->signIn(), $theirs);
+        $session = $this->signIn();
+
+        $this->assertSwitchFails(FailureReason::PRINCIPAL_MISMATCH, $session, $theirs);
+        $this->assertTargetFails(FailureReason::PRINCIPAL_MISMATCH, $session, SwitchTarget::principal($theirs->id));
     }
 
     /**

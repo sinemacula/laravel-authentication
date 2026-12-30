@@ -93,14 +93,27 @@ final class SessionSwitchQueryBudgetTest extends PerformanceContractTestCase
     }
 
     /**
+     * Provide the ways a switch or a choice names its principal.
+     *
+     * @return iterable<string, array{bool}>
+     */
+    public static function provideNamings(): iterable
+    {
+        yield 'by the principal' => [false];
+        yield 'by its identifier' => [true];
+    }
+
+    /**
      * A switch to another membership costs its reads, its issuance guard and
      * one update.
      *
+     * @param  bool  $identifier
      * @return void
      *
      * @throws \Throwable
      */
-    public function testASwitchIsItsReadsItsGuardAndOneUpdate(): void
+    #[DataProvider('provideNamings')]
+    public function testASwitchIsItsReadsItsGuardAndOneUpdate(bool $identifier): void
     {
         [$member, $first, $tenant] = $this->seedMember();
 
@@ -115,7 +128,7 @@ final class SessionSwitchQueryBudgetTest extends PerformanceContractTestCase
             2,
             static fn (): SwitchResult => $sessions->switchTo(
                 self::bodyToken($session->tokens),
-                SwitchTarget::principal($second),
+                SwitchTarget::principal($identifier ? $second->id : $second),
                 self::requestClient(),
             ),
         );
@@ -309,17 +322,19 @@ final class SessionSwitchQueryBudgetTest extends PerformanceContractTestCase
      * Choosing activates the session with one update and gives the sign-in's
      * slots back.
      *
+     * @param  bool  $identifier
      * @return void
      *
      * @throws \Throwable
      */
-    public function testChoosingIsItsReadsTheSessionAndTheSlotsGivenBack(): void
+    #[DataProvider('provideNamings')]
+    public function testChoosingIsItsReadsTheSessionAndTheSlotsGivenBack(bool $identifier): void
     {
         $token  = $this->offerChoice();
         $chosen = ChoosingMembership::query()->firstOrFail();
 
         $sessions = $this->sessions('choosers');
-        $result   = $this->assertQueryBudget(9, 4, static fn (): SignInResult => $sessions->choose($token, $chosen, self::requestClient()));
+        $result   = $this->assertQueryBudget(9, 4, static fn (): SignInResult => $sessions->choose($token, $identifier ? $chosen->id : $chosen, self::requestClient()));
 
         self::assertTrue($result->isSignedIn());
     }

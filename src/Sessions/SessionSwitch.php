@@ -15,6 +15,7 @@ use SineMacula\Laravel\Authentication\Admission\TenantAdmission;
 use SineMacula\Laravel\Authentication\Contracts\ApplicationPolicy;
 use SineMacula\Laravel\Authentication\Contracts\AttemptLimiter;
 use SineMacula\Laravel\Authentication\Contracts\EloquentSession;
+use SineMacula\Laravel\Authentication\Contracts\Principal;
 use SineMacula\Laravel\Authentication\Database\WriteConnection;
 use SineMacula\Laravel\Authentication\Events\AuthenticationFailed;
 use SineMacula\Laravel\Authentication\Events\Enums\AuthenticationFlow;
@@ -216,7 +217,8 @@ final readonly class SessionSwitch
     private function admit(EloquentSession&Model $session): Admitted|AuthenticationFailed
     {
         [, $id] = PrincipalReference::columns($session);
-        $hint   = $this->target->principal === null ? $session->getRawOriginal($id) : $this->target->principal->getPrincipalIdentifier() ?? '';
+        $target = $this->target->principal;
+        $hint   = $target instanceof Principal ? $target->getPrincipalIdentifier() ?? '' : $target ?? $session->getRawOriginal($id);
 
         $admitted = (new RefreshAdmission($this->context->name(), $this->context->provider(), $this->context->resolver()))
             ->admitPrincipal($session, $hint);
@@ -266,9 +268,10 @@ final readonly class SessionSwitch
      */
     private function isDestination(Admitted $admitted, EloquentSession&Model $session): bool
     {
-        $named = $this->target->principal === null
-            ? PrincipalReference::isRecordedOn($session, $admitted->principal)
-            : $admitted->principal::class === $this->target->principal::class;
+        $target = $this->target->principal;
+        $named  = $target instanceof Principal
+            ? $admitted->principal::class === $target::class
+            : $target !== null || PrincipalReference::isRecordedOn($session, $admitted->principal);
 
         return $named && PinnedPrincipal::isOwnedBy($admitted->principal, $admitted->identity);
     }

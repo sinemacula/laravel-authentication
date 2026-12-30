@@ -5,8 +5,10 @@ declare(strict_types = 1);
 namespace Tests\Unit\Resolvers;
 
 use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SineMacula\Laravel\Authentication\Contracts\HasPrincipals;
 use SineMacula\Laravel\Authentication\Contracts\Identity;
@@ -77,6 +79,8 @@ final class DefaultPrincipalResolverTest extends TestCase
         $builder->shouldReceive('useWritePdo')
             ->once()
             ->andReturnSelf();
+        $builder->shouldReceive('getModel')
+            ->andReturn(self::keyed('string'));
         $builder->shouldReceive('find')
             ->once()
             ->with('principal-id-7')
@@ -128,6 +132,8 @@ final class DefaultPrincipalResolverTest extends TestCase
         $builder->shouldReceive('useWritePdo')
             ->once()
             ->andReturnSelf();
+        $builder->shouldReceive('getModel')
+            ->andReturn(self::keyed('string'));
         $builder->shouldReceive('find')
             ->once()
             ->with('non-principal-id')
@@ -158,6 +164,8 @@ final class DefaultPrincipalResolverTest extends TestCase
         $builder->shouldReceive('useWritePdo')
             ->once()
             ->andReturnSelf();
+        $builder->shouldReceive('getModel')
+            ->andReturn(self::keyed('string'));
         $builder->shouldReceive('find')
             ->once()
             ->with('missing-principal')
@@ -191,6 +199,8 @@ final class DefaultPrincipalResolverTest extends TestCase
         $builder->shouldReceive('useWritePdo')
             ->once()
             ->andReturnSelf();
+        $builder->shouldReceive('getModel')
+            ->andReturn(self::keyed('string'));
         $builder->shouldReceive('find')
             ->once()
             ->with('missing-principal')
@@ -212,6 +222,61 @@ final class DefaultPrincipalResolverTest extends TestCase
         $resolver = new DefaultPrincipalResolver;
 
         self::assertSame($principal, $resolver->resolve($identity, 'missing-principal'));
+    }
+
+    /**
+     * Provide hints an integer key cannot hold.
+     *
+     * @return iterable<string, array{mixed}>
+     */
+    public static function provideMalformedHints(): iterable
+    {
+        yield 'not a number' => ['abc'];
+        yield 'out of range' => ['99999999999999999999'];
+        yield 'empty' => [''];
+        yield 'a list' => [[7]];
+    }
+
+    /**
+     * A hint the principals' key cannot hold is a miss and is never queried.
+     *
+     * @param  mixed  $hint
+     * @return void
+     */
+    #[DataProvider('provideMalformedHints')]
+    public function testAMalformedHintIsAMissWithoutAQuery(mixed $hint): void
+    {
+        $default = \Mockery::mock(Principal::class);
+        $builder = \Mockery::mock(Builder::class);
+        $builder->shouldReceive('getModel')->andReturn(self::keyed('int'));
+        $builder->shouldNotReceive('find');
+
+        /** @var \Mockery\MockInterface&\SineMacula\Laravel\Authentication\Contracts\HasPrincipals&\SineMacula\Laravel\Authentication\Contracts\Identity $identity */
+        $identity = \Mockery::mock(Identity::class, HasPrincipals::class);
+        $identity->shouldReceive('principals')->once()->andReturn($builder);
+        $identity->shouldReceive('resolveDefaultPrincipal')->once()->andReturn($default);
+
+        self::assertSame($default, (new DefaultPrincipalResolver)->resolve($identity, $hint));
+    }
+
+    /**
+     * An integer names a string-keyed principal as its string form does.
+     *
+     * @return void
+     */
+    public function testAnIntegerHintFindsAStringKeyedPrincipal(): void
+    {
+        $principal = \Mockery::mock(Principal::class);
+        $builder   = \Mockery::mock(Builder::class);
+        $builder->shouldReceive('useWritePdo')->once()->andReturnSelf();
+        $builder->shouldReceive('getModel')->andReturn(self::keyed('string'));
+        $builder->shouldReceive('find')->once()->with(7)->andReturn($principal);
+
+        /** @var \Mockery\MockInterface&\SineMacula\Laravel\Authentication\Contracts\HasPrincipals&\SineMacula\Laravel\Authentication\Contracts\Identity $identity */
+        $identity = \Mockery::mock(Identity::class, HasPrincipals::class);
+        $identity->shouldReceive('principals')->once()->andReturn($builder);
+
+        self::assertSame($principal, (new DefaultPrincipalResolver)->resolve($identity, 7));
     }
 
     /**
@@ -258,5 +323,16 @@ final class DefaultPrincipalResolverTest extends TestCase
         $exception = new UnresolvableIdentityException('test');
 
         self::assertInstanceOf(\LogicException::class, $exception);
+    }
+
+    /**
+     * A model whose key is of the type.
+     *
+     * @param  string  $type
+     * @return \Illuminate\Database\Eloquent\Model
+     */
+    private static function keyed(string $type): Model
+    {
+        return (new class extends Model {})->setKeyType($type);
     }
 }

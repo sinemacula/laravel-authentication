@@ -719,6 +719,11 @@ final class PendingSessionsTest extends TestCase
         [$credential] = $this->pendingSignIn(self::CHOOSERS, 'chooser@example.test');
 
         self::assertSame(FailureReason::PRINCIPAL_MISMATCH, $this->sessions(self::CHOOSERS)->choose($credential, $theirs, self::requestClient())->reason);
+
+        foreach ([$theirs->id, 999999, 'abc', '99999999999999999999', ''] as $identifier) {
+            self::assertSame(FailureReason::PRINCIPAL_MISMATCH, $this->sessions(self::CHOOSERS)->choose($credential, $identifier, self::requestClient())->reason);
+        }
+
         self::assertSame(SessionStatus::PENDING, Session::query()->sole()->getStatus());
         self::assertTrue($this->sessions(self::CHOOSERS)->choose($credential, $first, self::requestClient())->isSignedIn());
     }
@@ -742,7 +747,30 @@ final class PendingSessionsTest extends TestCase
         ActivatableTenant::query()->whereKey($first->tenant_id)->update(['is_active' => false]);
 
         self::assertSame(FailureReason::TENANT_INACTIVE, $this->sessions(self::CHOOSERS)->choose($credential, $first, self::requestClient())->reason);
+        self::assertSame(FailureReason::TENANT_INACTIVE, $this->sessions(self::CHOOSERS)->choose($credential, $first->id, self::requestClient())->reason);
         self::assertTrue($this->sessions(self::CHOOSERS)->choose($credential, $second, self::requestClient())->isSignedIn());
+    }
+
+    /**
+     * A principal chosen by its identifier activates the session as it.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAPrincipalChosenByItsIdentifierActivatesTheSession(): void
+    {
+        $this->factorRequired = false;
+
+        [, , $second] = $this->seedChooser();
+
+        [$credential] = $this->pendingSignIn(self::CHOOSERS, 'chooser@example.test');
+
+        $chosen = $this->sessions(self::CHOOSERS)->choose($credential, (string) $second->id, self::requestClient());
+
+        self::assertTrue($chosen->isSignedIn());
+        self::assertSame((string) $second->tenant_id, $chosen->session?->record->getTenantId());
+        self::assertSame((string) $second->id, DB::table('authentication_sessions')->value('principal_id'));
     }
 
     /**

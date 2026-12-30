@@ -44,6 +44,21 @@ final class SwitchTargetTest extends TestCase
     }
 
     /**
+     * A switch to a principal may name it by its identifier.
+     *
+     * @return void
+     */
+    public function testAPrincipalTargetMayNameAnIdentifier(): void
+    {
+        $tenant = TenantSelection::of('t-1');
+        $named  = SwitchTarget::principal('p-1', $tenant);
+
+        self::assertSame('p-1', $named->principal);
+        self::assertSame($tenant, $named->tenant);
+        self::assertSame(7, SwitchTarget::principal(7)->principal);
+    }
+
+    /**
      * A switch of tenant keeps the session's principal: it names none.
      *
      * @return void
