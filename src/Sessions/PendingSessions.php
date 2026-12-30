@@ -177,7 +177,7 @@ final readonly class PendingSessions
      * session, under the row lock.
      *
      * @param  \SineMacula\Laravel\Authentication\Secrets\Secret|string  $credential
-     * @param  \SineMacula\Laravel\Authentication\Contracts\Principal  $chosen
+     * @param  int|\SineMacula\Laravel\Authentication\Contracts\Principal|string  $chosen
      * @param  ?\SineMacula\Laravel\Authentication\Tenancy\TenantSelection  $selection
      * @param  \Carbon\CarbonImmutable  $now
      * @param  \SineMacula\Laravel\Authentication\Sessions\AdmissionRecheck  $call
@@ -187,7 +187,7 @@ final readonly class PendingSessions
      */
     public function choose(
         #[\SensitiveParameter] Secret|string $credential,
-        Principal $chosen,
+        int|Principal|string $chosen,
         ?TenantSelection $selection,
         CarbonImmutable $now,
         AdmissionRecheck $call,
@@ -321,7 +321,7 @@ final readonly class PendingSessions
      *
      * @param  \Illuminate\Database\Eloquent\Model&\SineMacula\Laravel\Authentication\Contracts\EloquentSession  $session
      * @param  \SineMacula\Laravel\Authentication\Contracts\Identity  $identity
-     * @param  \SineMacula\Laravel\Authentication\Contracts\Principal  $chosen
+     * @param  int|\SineMacula\Laravel\Authentication\Contracts\Principal|string  $chosen
      * @param  ?\SineMacula\Laravel\Authentication\Tenancy\TenantSelection  $selection
      * @return array{0: \SineMacula\Laravel\Authentication\Contracts\Principal, 1: ?\SineMacula\Laravel\Authentication\Contracts\Tenant}|\SineMacula\Laravel\Authentication\Admission\Refused
      *
@@ -332,7 +332,7 @@ final readonly class PendingSessions
      * @throws \LogicException
      * @throws \SineMacula\Laravel\Authentication\Resolvers\UnresolvableIdentityException
      */
-    private function chosen(EloquentSession&Model $session, Identity $identity, Principal $chosen, ?TenantSelection $selection): array|Refused
+    private function chosen(EloquentSession&Model $session, Identity $identity, int|Principal|string $chosen, ?TenantSelection $selection): array|Refused
     {
         $principal = $this->evaluation->named($identity, $chosen);
 

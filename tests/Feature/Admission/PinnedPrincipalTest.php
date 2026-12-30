@@ -87,6 +87,27 @@ final class PinnedPrincipalTest extends TestCase
     }
 
     /**
+     * An identifier resolves to the identity's principal of that identifier,
+     * and to nothing for any other.
+     *
+     * @return void
+     */
+    public function testAnIdentifierResolvesToTheIdentitysOwnPrincipal(): void
+    {
+        $resolved = $this->principal('7', $this->identity);
+        $victim   = \Mockery::mock(Identity::class);
+        $victim->shouldReceive('getAuthIdentifier')->andReturn(8);
+
+        $this->resolver->shouldReceive('resolve')->with($this->identity, 7)->andReturn($resolved);
+        $this->resolver->shouldReceive('resolve')->with($this->identity, 'p-1')->andReturn(null, $resolved, $this->principal('p-1', $victim));
+
+        self::assertSame($resolved, PinnedPrincipal::resolve($this->resolver, $this->identity, 7));
+        self::assertNull(PinnedPrincipal::resolve($this->resolver, $this->identity, 'p-1'));
+        self::assertNull(PinnedPrincipal::resolve($this->resolver, $this->identity, 'p-1'));
+        self::assertNull(PinnedPrincipal::resolve($this->resolver, $this->identity, 'p-1'));
+    }
+
+    /**
      * An unsaved pin can never match.
      *
      * @return void

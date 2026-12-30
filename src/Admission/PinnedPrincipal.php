@@ -26,21 +26,26 @@ final class PinnedPrincipal
 
     /**
      * Resolve the named principal through the resolver, or `null` unless the
-     * identity owns a principal of the same class and identifier.
+     * identity owns a principal of that identifier, and of the same class when
+     * a principal names it.
      *
      * @param  \SineMacula\Laravel\Authentication\Contracts\PrincipalResolver  $resolver
      * @param  \SineMacula\Laravel\Authentication\Contracts\Identity  $identity
-     * @param  \SineMacula\Laravel\Authentication\Contracts\Principal  $pinned
+     * @param  int|\SineMacula\Laravel\Authentication\Contracts\Principal|string  $pinned
      * @return ?\SineMacula\Laravel\Authentication\Contracts\Principal
      *
      * @throws \SineMacula\Laravel\Authentication\Resolvers\UnresolvableIdentityException
      */
-    public static function resolve(PrincipalResolver $resolver, Identity $identity, Principal $pinned): ?Principal
+    public static function resolve(PrincipalResolver $resolver, Identity $identity, int|Principal|string $pinned): ?Principal
     {
-        $hint     = $pinned->getPrincipalIdentifier();
+        $hint     = $pinned instanceof Principal ? $pinned->getPrincipalIdentifier() : $pinned;
         $resolved = $hint === null ? $resolver->resolve($identity) : $resolver->resolve($identity, $hint);
 
-        if ($resolved === null || $resolved::class !== $pinned::class || !IdentifierCoercion::matches($resolved->getPrincipalIdentifier(), $hint)) {
+        if ($resolved === null || !IdentifierCoercion::matches($resolved->getPrincipalIdentifier(), $hint)) {
+            return null;
+        }
+
+        if ($pinned instanceof Principal && $resolved::class !== $pinned::class) {
             return null;
         }
 

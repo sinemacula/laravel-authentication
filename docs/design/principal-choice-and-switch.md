@@ -86,6 +86,9 @@ pending, are in `pending-sessions.md`; the active tenant and the tenant authenti
   included, and nothing commits to the row after the guard until the switch ends.
 - A switch names its destination with a `SwitchTarget`: another principal of the identity, in the tenant selected for it
   or its default (its own), or another tenant for the principal the session records (`SwitchTarget::tenant()`).
+- A switch and a choice take the principal or its identifier. An identifier is looked up only once the credential is
+  proved, by the read that resolves a principal given as a model, and is refused for the same reasons; only the check
+  of the class is left out, as an identifier names none.
 - Every path of a switch, the retry included, runs every live check: the owner reloaded through the guard's provider and
   active (`RefreshAdmission::admitPrincipal()`), the destination principal (the target, or the recorded one for a
   tenant-only switch) resolved through the hinted path, of the target's class (or the recorded principal) and owned by

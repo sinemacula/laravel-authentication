@@ -254,9 +254,11 @@ final readonly class SessionService
     /**
      * Choose the principal the pending session acts as, and the tenant it is to
      * be active in, and activate the session when nothing else is outstanding.
+     * A principal named by its identifier is looked up once the credential is
+     * proved.
      *
      * @param  \SineMacula\Laravel\Authentication\Events\Enums\FailureReason|\SineMacula\Laravel\Authentication\Secrets\Secret|string  $credential
-     * @param  \SineMacula\Laravel\Authentication\Contracts\Principal  $principal
+     * @param  int|\SineMacula\Laravel\Authentication\Contracts\Principal|string  $principal
      * @param  \SineMacula\Laravel\Authentication\Http\ClientContext  $client
      * @param  ?\SineMacula\Laravel\Authentication\Tenancy\TenantSelection  $tenant
      * @return \SineMacula\Laravel\Authentication\Sessions\SignInResult
@@ -265,7 +267,7 @@ final readonly class SessionService
      */
     public function choose(
         #[\SensitiveParameter] FailureReason|Secret|string $credential,
-        Principal $principal,
+        int|Principal|string $principal,
         ClientContext $client,
         ?TenantSelection $tenant = null,
     ): SignInResult {

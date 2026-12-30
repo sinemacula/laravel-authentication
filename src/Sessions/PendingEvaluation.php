@@ -213,13 +213,13 @@ final readonly class PendingEvaluation
      * it, or why not.
      *
      * @param  \SineMacula\Laravel\Authentication\Contracts\Identity  $identity
-     * @param  \SineMacula\Laravel\Authentication\Contracts\Principal  $named
+     * @param  int|\SineMacula\Laravel\Authentication\Contracts\Principal|string  $named
      * @return \SineMacula\Laravel\Authentication\Contracts\Principal|\SineMacula\Laravel\Authentication\Events\Enums\FailureReason
      *
      * @throws \LogicException
      * @throws \SineMacula\Laravel\Authentication\Resolvers\UnresolvableIdentityException
      */
-    public function named(Identity $identity, Principal $named): FailureReason|Principal
+    public function named(Identity $identity, int|Principal|string $named): FailureReason|Principal
     {
         $principal = PinnedPrincipal::resolve($this->context->resolver(), $identity, $named);
 

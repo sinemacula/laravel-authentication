@@ -1072,18 +1072,20 @@ $result = Auth::sessions('api')->choose($credential, $principal, ClientContext::
 ```
 
 `choose()` takes one of `$pending->principals` (also listed by `Auth::sessions('api')->principals($identity,
-$identifierType)`, and got by its id with `principal($identity, $principalId, $identifierType)`), and the tenant it is
-to be active in (the principal's own unless one is given). Under the row lock the identity and method are checked again,
-the principal must be the identity's, resolved through the hinted path as the very one named (`principal_mismatch`), and
-allowed to use the application, and the tenant one it may act in and active. The chosen tenant's authentication policy
-is asked next: one that requires a connection refuses this principal as `sso_required`, and one that does not accept the
-session's first factor as `first_factor_not_accepted`, leaving the session pending for another choice. The
-identity-level factor policy is then asked again: a further factor it or the tenant now asks for records the principal
-and tenant and leaves the session waiting for it, with the same credential; otherwise the session activates as the
-principal. A refused choice leaves the session pending for another; `pending_action_not_allowed` while a factor is
-outstanding. As with `satisfy()`, the judgement reads the session's proofs current after locking the session the sign-in
-proved, if any, and a lock wait timeout, a deadlock or a serialisation failure is for you to roll back and retry whole
-(see [Issuance order](sessions.md#issuance-order)).
+$identifierType)`, and got by its id with `principal($identity, $principalId, $identifierType)`) or its identifier
+alone, looked up once the credential is proved (see [Switching principal or
+tenant](sessions.md#switching-principal-or-tenant)), and the tenant it is to be active in (the principal's own unless
+one is given). Under the row lock the identity and method are checked again, the principal must be the identity's,
+resolved through the hinted path as the very one named (`principal_mismatch`), and allowed to use the application, and
+the tenant one it may act in and active. The chosen tenant's authentication policy is asked next: one that requires a
+connection refuses this principal as `sso_required`, and one that does not accept the session's first factor as
+`first_factor_not_accepted`, leaving the session pending for another choice. The identity-level factor policy is then
+asked again: a further factor it or the tenant now asks for records the principal and tenant and leaves the session
+waiting for it, with the same credential; otherwise the session activates as the principal. A refused choice leaves the
+session pending for another; `pending_action_not_allowed` while a factor is outstanding. As with `satisfy()`, the
+judgement reads the session's proofs current after locking the session the sign-in proved, if any, and a lock wait
+timeout, a deadlock or a serialisation failure is for you to roll back and retry whole (see [Issuance
+order](sessions.md#issuance-order)).
 
 ### Discarding
 

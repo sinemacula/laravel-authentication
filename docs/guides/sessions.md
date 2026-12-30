@@ -556,9 +556,14 @@ use SineMacula\Laravel\Authentication\Secrets\SecretResponse;
 use SineMacula\Laravel\Authentication\Sessions\SwitchTarget;
 use SineMacula\Laravel\Authentication\Tenancy\TenantSelection;
 
-$target = $request->has('membership')
-    ? SwitchTarget::principal(Membership::findOrFail($request->input('membership')))  // in its own tenant
-    : SwitchTarget::tenant(TenantSelection::of($request->input('tenant')));           // the same principal
+$input = $request->validate([
+    'membership' => ['required_without:tenant', 'string', 'max:20'],
+    'tenant'     => ['required_without:membership', 'string', 'max:20'],
+]);
+
+$target = isset($input['membership'])
+    ? SwitchTarget::principal($input['membership'])              // in its own tenant
+    : SwitchTarget::tenant(TenantSelection::of($input['tenant'])); // the same principal
 
 // The controller reads the request with the helpers; a service layer takes the three values as they are.
 $result = Auth::sessions('api')->switchTo(Auth::refreshTransport('api')->extract($request), $target, ClientContext::fromRequest($request));
@@ -592,6 +597,15 @@ return $tokens->refreshCookie?->attachTo(SecretResponse::json(['access_token' =>
 `SwitchTarget::tenant(TenantSelection::of($id))` keeps the principal the session acts as and moves it to the tenant
 named (`TenantSelection::principalDefault()` back to its own, `TenantSelection::none()` to none, which only a principal
 that belongs to no tenant may by default).
+
+`$principal` is the principal or its identifier (`getPrincipalIdentifier()`). Pass the identifier when that is what the
+request carries, rather than loading the principal first: the switch looks it up among the identity's own principals
+only once the refresh token is proved, with the same checks, reads and reasons. An identifier that is unknown, malformed
+or another identity's is refused as `principal_mismatch`. The default resolver tells a malformed one only by the model's
+key type, so validate what it cannot see, such as the range of a PostgreSQL `integer` column or a UUID column on a model
+without `HasUuids`: PostgreSQL throws on those. A principal given as a model must also resolve to that model's class; an
+identifier says nothing of the class, so if one identity can hold principals of several classes that share identifiers,
+pass the principal.
 
 A switch screen lists the destinations with `principals()` and gets one of them by its id with `principal()`:
 

@@ -10,6 +10,8 @@ use SineMacula\Laravel\Authentication\Contracts\Principal;
 use SineMacula\Laravel\Authentication\Contracts\PrincipalResolver;
 use SineMacula\Laravel\Authentication\Contracts\ResolvesHintedPrincipal;
 use SineMacula\Laravel\Authentication\Database\WriteConnection;
+use SineMacula\Laravel\Authentication\Support\IdentifierCoercion;
+use SineMacula\Laravel\Authentication\Support\KeyShape;
 
 /**
  * Default principal resolver, for identities that are their own principal or
@@ -74,7 +76,14 @@ final class DefaultPrincipalResolver implements PrincipalResolver
         if ($identity instanceof HasPrincipals) {
 
             // Pinned for the whole lookup: eager loads run as separate queries
-            $hinted = WriteConnection::during($identity, static fn (): mixed => WriteConnection::query($identity->principals())->find($hint));
+            $hinted = WriteConnection::during($identity, static function () use ($identity, $hint): mixed {
+                $principals = $identity->principals();
+
+                // PostgreSQL throws on a hint its key type cannot hold
+                return KeyShape::matches($principals->getModel(), IdentifierCoercion::stringify($hint))
+                    ? WriteConnection::query($principals)->find($hint)
+                    : null;
+            });
 
             if ($hinted instanceof Principal) {
                 return $hinted;

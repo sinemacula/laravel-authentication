@@ -71,6 +71,8 @@ and the runtime cannot prove that claim, authentication fails.
 - The default resolver may fall through from a hinted miss to the 2D or 3D default principal path. The guard and the
   refresh exchange prevent that fallback from becoming an auth downgrade by re-checking the resolved identifier against
   the hinted `principal`.
+- The default resolver treats a hint the principals' key cannot hold (`KeyShape`) as a miss without querying it, since
+  PostgreSQL throws on one. A `ResolvesHintedPrincipal` or a custom resolver checks its own hints.
 - Identities may implement `ResolvesHintedPrincipal` to short-circuit the hinted lookup, but a `null` / non-Principal
   result still falls through to the default resolver path and is therefore subject to the same fail-closed `principal`
   re-check.

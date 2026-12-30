@@ -96,11 +96,11 @@ checked before it gets here is in `session-service.md`; the choice of principal 
   later than now (`proof_invalid`), and bound to the session's owner, the guard and the session's key
   (`proof_binding_mismatch`). Each accepted call stores one proof, also when the session stays pending: a verification
   is single use on the further-factor package's side.
-- `choose()` takes the principal (`principal_mismatch` when it is not the identity's own, resolved through the hinted
-  path) and the tenant the call names or the principal's own. Its tenant's policy asking for connections, or not
-  accepting the session's first factor, refuses that principal alone (`sso_required` or `first_factor_not_accepted`,
-  nothing recorded, the session left pending for another choice); asking for a factor records the principal and tenant
-  and leaves the session waiting on `mfa` with the same credential.
+- `choose()` takes the principal or its identifier (`principal_mismatch` when it is not the identity's own, resolved
+  through the hinted path) and the tenant the call names or the principal's own. Its tenant's policy asking for
+  connections, or not accepting the session's first factor, refuses that principal alone (`sso_required` or
+  `first_factor_not_accepted`, nothing recorded, the session left pending for another choice); asking for a factor
+  records the principal and tenant and leaves the session waiting on `mfa` with the same credential.
 - `SessionActivation::activate()` writes the active state with one compare-and-swap under the lock on `status =
   pending` and the digest: `status = active`, `requires` and `pending_key` cleared, the principal and `tenant_id`, a new
   rotation id, a fresh idle deadline, the last use and the policy version answered, and only then issues the pair, for
