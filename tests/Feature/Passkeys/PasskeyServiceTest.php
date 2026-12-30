@@ -1287,6 +1287,70 @@ final class PasskeyServiceTest extends TestCase
     }
 
     /**
+     * The query finds the passkeys the summaries list, and pages, sorts and
+     * counts them.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testTheQueryFindsThePasskeysTheSummariesList(): void
+    {
+        $identity = $this->seedIdentity();
+        $first    = $this->registerPasskey($identity);
+
+        self::freezeAt($this->now->addMinute());
+
+        $second = $this->registerPasskey($identity, authenticator: new VirtualAuthenticator(self::ORIGIN));
+
+        $this->registerPasskey($this->seedIdentity('grace@example.test'), authenticator: new VirtualAuthenticator(self::ORIGIN));
+
+        self::passkeyOfAnotherType($first->id);
+
+        config()->set('auth.guards.admin.passkeys', ['id' => 'app.example.test']);
+
+        $elsewhere = $this->registerPasskey($identity, 'admin', new VirtualAuthenticator(self::ORIGIN));
+        $passkeys  = Auth::passkeys('api');
+
+        $queried = $passkeys->query($identity)->select(PasskeySummary::COLUMNS)->oldest()->get()->map(PasskeySummary::of(...))->all();
+
+        self::assertCount(2, $queried);
+        self::assertEquals($passkeys->passkeys($identity), $queried);
+        self::assertSame([$elsewhere->id], Auth::passkeys('admin')->query($identity)->pluck('id')->all());
+        self::assertSame(0, $passkeys->query($this->seedIdentity('alan@example.test'))->count());
+
+        $page = $passkeys->query($identity)->latest()->paginate(1, ['id']);
+
+        self::assertSame(2, $page->total());
+        self::assertSame([['id' => $second->id]], $page->getCollection()->toArray());
+    }
+
+    /**
+     * The summaries read no key material.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testTheSummariesReadNoKeyMaterial(): void
+    {
+        $identity = $this->seedIdentity();
+
+        $this->registerPasskey($identity);
+
+        $queries = $this->recordQueries();
+
+        self::assertCount(1, Auth::passkeys('api')->passkeys($identity));
+        self::assertCount(1, $queries);
+
+        $sql = implode(' ', $queries->getArrayCopy());
+
+        self::assertStringNotContainsString('*', $sql);
+        self::assertStringNotContainsString('public_key', $sql);
+        self::assertStringNotContainsString('credential_id', $sql);
+    }
+
+    /**
      * An identity's credential ids are its own, oldest first, for the guard's
      * relying party only.
      *
