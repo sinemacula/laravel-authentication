@@ -171,7 +171,7 @@ fields, and a copy would only duplicate them.
    (`OneTimeCodes::issueToken()`: 32 random bytes, base64url, 43 characters, stored as its keyed hash, lifetime
    `passwords.reset.link_ttl_seconds`) or a code (`issue()`). Within the resend cooldown: `rate_limited`; once the
    delivery window has had `codes.max_deliveries`: `deliveries_exhausted`.
-5. `QueuedDelivery::dispatch(new SendPasswordReset($binding, $issued), new OneTimeCode)`; the answer is
+5. `QueuedDelivery::dispatch(new SendPasswordReset($binding, $issued, $context), new OneTimeCode)`; the answer is
    `CodeRequest::sent($expiresAt, $resendAvailableAt)`. No identity is looked up, so the statements and the time are the
    same for any identifier.
 
@@ -186,6 +186,12 @@ Eloquent model, not a `MachineIdentity`, holds exactly the bound identifier (can
 `HasVerifiableIdentifiers` when implemented, else the attribute named by the type), is active, and passes the
 application policy's `admitIdentifier()` when it can report verification. A link goes to `PasswordResetLinkSender`, a
 code to `OneTimeCodeSender` with the purpose `password_reset`; anyone else gets nothing.
+
+The job reports the request, since the request itself knows no identity and must not differ for one. It carries the
+request's `EventContext` for the client and the time, and dispatches before it sends, so a delivery that fails is
+reported too: `PasswordResetRequested` with the identity and the issuance's id as `requestId`, the same on every retry,
+or `AuthenticationFailed` with `ResetRecipient`'s reason and the identifier in normal form. A replaced issuance reports
+nothing, and neither does a job queued before jobs carried the context, which is still delivered.
 
 ## Reset submissions (`reset()`, `resetWithCode()`)
 
@@ -275,7 +281,7 @@ code to `OneTimeCodeSender` with the purpose `password_reset`; anyone else gets 
 - `src/Passwords/NoBreachedPasswordCheck.php`
 - `src/Contracts/BreachedPasswordChecker.php`
 - `src/Exceptions/BreachedPasswordCheckUnavailableException.php`
-- `src/Events/PasswordSet.php`
+- `src/Events/PasswordSet.php`, `src/Events/PasswordResetRequested.php`
 - `src/Testing/FakeBreachedPasswordChecker.php`
 - `src/Passwords/ResetRequests.php`, `src/Passwords/ResetSubmissions.php`, `src/Passwords/ResetRecipient.php`,
   `src/Passwords/ResetRefused.php`, `src/Passwords/ResetInput.php`, `src/Passwords/SendPasswordReset.php`,

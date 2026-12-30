@@ -8,14 +8,21 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\RequestGuard;
 use Illuminate\Foundation\Application;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use SineMacula\Laravel\Authentication\AuthenticationServiceProvider;
 use SineMacula\Laravel\Authentication\Codes\CodeBinding;
+use SineMacula\Laravel\Authentication\Codes\Enums\CodePurpose;
 use SineMacula\Laravel\Authentication\Codes\IssuedCode;
 use SineMacula\Laravel\Authentication\Codes\OneTimeCodes;
+use SineMacula\Laravel\Authentication\Contracts\PasswordResetLinkSender;
+use SineMacula\Laravel\Authentication\Events\AuthenticationFailed;
+use SineMacula\Laravel\Authentication\Events\EventContext;
+use SineMacula\Laravel\Authentication\Events\PasswordResetRequested;
 use SineMacula\Laravel\Authentication\Facades\Auth;
 use SineMacula\Laravel\Authentication\Guards\ApiKeyGuard;
 use SineMacula\Laravel\Authentication\Guards\JwtGuard;
 use SineMacula\Laravel\Authentication\Passwords\SendPasswordReset;
+use SineMacula\Laravel\Authentication\Support\IdentifierCoercion;
 use Tests\Concerns\InteractsWithPasswordResets;
 use Tests\TestCase;
 
@@ -79,6 +86,142 @@ final class SendPasswordResetTest extends TestCase
         (new SendPasswordReset($binding, $second))->handle(app());
 
         self::assertSame($second->code(), $this->links->lastTokenFor(self::EMAIL));
+    }
+
+    /**
+     * Provide the reset purposes.
+     *
+     * @return iterable<string, array{\SineMacula\Laravel\Authentication\Codes\Enums\CodePurpose}>
+     */
+    public static function providePurposes(): iterable
+    {
+        yield 'a link' => [CodePurpose::PASSWORD_RESET_LINK];
+        yield 'a code' => [CodePurpose::PASSWORD_RESET];
+    }
+
+    /**
+     * A delivered request is reported with the identity, the client that asked
+     * and when it asked, and no secret.
+     *
+     * @param  \SineMacula\Laravel\Authentication\Codes\Enums\CodePurpose  $purpose
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    #[DataProvider('providePurposes')]
+    public function testADeliveredRequestIsReported(CodePurpose $purpose): void
+    {
+        $identity = self::seedResettable();
+        $asked    = CarbonImmutable::now();
+        $job      = $this->job('web', $purpose, new EventContext('web', self::requestClient()));
+
+        CarbonImmutable::setTestNow($asked->addMinutes(2));
+
+        $this->recordEvents([PasswordResetRequested::class, AuthenticationFailed::class]);
+
+        $job->handle(app());
+
+        $event = $this->recordedEvent(PasswordResetRequested::class);
+
+        self::assertSame([PasswordResetRequested::class], $this->recordedClasses());
+        self::assertSame(['web', IdentifierCoercion::stringify($identity->getKey())], [$event->context->guard, $event->context->identityId]);
+        self::assertEquals(self::requestClient(), $event->context->client);
+        self::assertSame(['email', $purpose, $job->issued->issueId], [$event->type, $event->purpose, $event->requestId]);
+        self::assertTrue($asked->equalTo($event->requestedAt));
+        self::assertTrue($asked->addMinutes(2)->equalTo($event->context->occurredAt));
+        self::assertTrue($job->issued->expiresAt->equalTo($event->expiresAt));
+        self::assertNotContains($job->issued->code(), get_object_vars($event));
+        self::assertSame(1, $this->links->count() + $this->codes->count());
+    }
+
+    /**
+     * A request is reported before its delivery fails, and again under the same
+     * id and time when it is retried.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testARetriedRequestIsReportedUnderTheSameId(): void
+    {
+        self::seedResettable();
+
+        $job    = $this->job('web', request: new EventContext('web', self::requestClient()));
+        $sender = \Mockery::mock(PasswordResetLinkSender::class);
+        $sender->shouldReceive('send')->twice()->andThrow(new \RuntimeException('The gateway is down.'));
+
+        app()->instance(PasswordResetLinkSender::class, $sender);
+
+        $this->recordEvents([PasswordResetRequested::class]);
+
+        foreach (range(1, 2) as $attempt) {
+            try {
+                $job->handle(app());
+                self::fail("Attempt {$attempt} was delivered.");
+            } catch (\RuntimeException $exception) {
+                self::assertSame('The gateway is down.', $exception->getMessage());
+            }
+
+            CarbonImmutable::setTestNow(CarbonImmutable::now()->addMinute());
+        }
+
+        [$first, $second] = $this->recordedAs(PasswordResetRequested::class);
+
+        self::assertSame($first->requestId, $second->requestId);
+        self::assertTrue($first->requestedAt->equalTo($second->requestedAt));
+    }
+
+    /**
+     * A request a newer one replaced is neither delivered nor reported.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAReplacedRequestIsNotReported(): void
+    {
+        self::seedResettable();
+
+        $job = $this->job('web', request: new EventContext('web', self::requestClient()));
+
+        app(OneTimeCodes::class)->issueToken($job->binding, CarbonImmutable::now()->addMinute(), 3600);
+
+        $this->recordEvents([PasswordResetRequested::class, AuthenticationFailed::class]);
+
+        $job->handle(app());
+
+        self::assertSame([], $this->recordedClasses());
+    }
+
+    /**
+     * A job queued before jobs carried their request is delivered, unreported.
+     *
+     * @return void
+     *
+     * @throws \Throwable
+     */
+    public function testAJobQueuedWithoutItsRequestIsDeliveredUnreported(): void
+    {
+        self::seedResettable();
+
+        $queued = serialize($this->job('web'));
+        $older  = preg_replace_callback(
+            '/^(O:\d+:"[^"]+":)(\d+)(:\{.*)s:7:"request";N;/s',
+            static fn (array $match): string => $match[1] . ((int) $match[2] - 1) . $match[3],
+            $queued,
+            count: $replaced,
+        );
+        $job = unserialize((string) $older);
+
+        self::assertSame(1, $replaced);
+        self::assertInstanceOf(SendPasswordReset::class, $job);
+
+        $this->recordEvents([PasswordResetRequested::class]);
+
+        $job->handle(app());
+
+        self::assertSame(1, $this->links->count());
+        self::assertSame([], $this->recordedClasses());
     }
 
     /**
@@ -166,21 +309,25 @@ final class SendPasswordResetTest extends TestCase
     }
 
     /**
-     * The delivery job of a live reset link for the seeded email, bound to the
-     * guard.
+     * The delivery job of a live reset link or code for the seeded email, bound
+     * to the guard.
      *
      * @param  string  $guard
+     * @param  \SineMacula\Laravel\Authentication\Codes\Enums\CodePurpose  $purpose
+     * @param  ?\SineMacula\Laravel\Authentication\Events\EventContext  $request
      * @return \SineMacula\Laravel\Authentication\Passwords\SendPasswordReset
      *
      * @throws \Throwable
      */
-    private function job(string $guard): SendPasswordReset
+    private function job(string $guard, CodePurpose $purpose = CodePurpose::PASSWORD_RESET_LINK, ?EventContext $request = null): SendPasswordReset
     {
-        $binding = CodeBinding::passwordResetLink($guard, 'email', self::EMAIL);
-        $issued  = app(OneTimeCodes::class)->issueToken($binding, CarbonImmutable::now(), 3600);
+        $link    = $purpose === CodePurpose::PASSWORD_RESET_LINK;
+        $codes   = app(OneTimeCodes::class);
+        $binding = $link ? CodeBinding::passwordResetLink($guard, 'email', self::EMAIL) : CodeBinding::passwordReset($guard, 'email', self::EMAIL);
+        $issued  = $link ? $codes->issueToken($binding, CarbonImmutable::now(), 3600) : $codes->issue($binding, CarbonImmutable::now());
 
         self::assertInstanceOf(IssuedCode::class, $issued);
 
-        return new SendPasswordReset($binding, $issued);
+        return new SendPasswordReset($binding, $issued, $request);
     }
 }

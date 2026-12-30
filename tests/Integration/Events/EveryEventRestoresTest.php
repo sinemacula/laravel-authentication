@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
+use SineMacula\Laravel\Authentication\Codes\Enums\CodePurpose;
 use SineMacula\Laravel\Authentication\Contracts\AuthenticationEvent;
 use SineMacula\Laravel\Authentication\Events\ApiKeyIssued;
 use SineMacula\Laravel\Authentication\Events\ApiKeyRevoked;
@@ -30,6 +31,7 @@ use SineMacula\Laravel\Authentication\Events\IdentifierVerified;
 use SineMacula\Laravel\Authentication\Events\PasskeyAdded;
 use SineMacula\Laravel\Authentication\Events\PasskeyRemoved;
 use SineMacula\Laravel\Authentication\Events\PasskeyUsed;
+use SineMacula\Laravel\Authentication\Events\PasswordResetRequested;
 use SineMacula\Laravel\Authentication\Events\PasswordSet;
 use SineMacula\Laravel\Authentication\Events\PrincipalAssigned;
 use SineMacula\Laravel\Authentication\Events\PrincipalSwitched;
@@ -130,6 +132,7 @@ final class EveryEventRestoresTest extends TestCase
             'PasskeyAdded'              => [PasskeyAdded::class, []],
             'PasskeyRemoved'            => [PasskeyRemoved::class, []],
             'PasskeyUsed'               => [PasskeyUsed::class, []],
+            'PasswordResetRequested'    => [PasswordResetRequested::class, ['email', CodePurpose::PASSWORD_RESET, 'request-1', $at, $at]],
             'PasswordSet'               => [PasswordSet::class, [PasswordFlow::CHANGE]],
             'PrincipalAssigned'         => [PrincipalAssigned::class, []],
             'PrincipalSwitched'         => [PrincipalSwitched::class, ['membership', '9', 't-9', true, true]],
